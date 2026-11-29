@@ -332,8 +332,9 @@ Kapı: pano örneği + boyut ölçümü; harici chart lib yok. Kapı geçti.
 
 ### Faz 20 — DX ve üretim yolu
 
-Kapı: quickstart 5 dk; geliştirici HTML yazmadan kabuk açar.
+Kapı: quickstart 5 dk; geliştirici HTML yazmadan kabuk açar. Kapı geçti.
 
-- [ ] `nyx new ui` / şablon + wasm derleme yolu
-- [ ] Hot-ish yeniden derleme belgesi; CI blog UI dumanı
-- [ ] `docs/ui/API.md` tam katalog
+- [x] `nyx generate ui <name>` + `templates/ui` scaffold
+- [x] Hot-ish yeniden derleme (`docs/ui/REBUILD.md`)
+- [x] CI blog UI dumanı (`tests/blog_ui_test.nox` ui işinde)
+- [x] `docs/ui/API.md` katalog

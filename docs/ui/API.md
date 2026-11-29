@@ -2,6 +2,22 @@
 
 Tel `nyx.ui.wire_version()` ile `nyx-ui 1` olur. Paket sürümü `VERSION` dosyasındadır; ikisi aynı sayı değildir. Uyumsuz ilk satır `nyx ui protokolü uyumsuz` hatası verir. Yarım tel `nyx ui protokolü yarım` olur. Bozuk `N` satırı `N satırı bozuk` olur.
 
+## Katalog (`nyx.ui`)
+
+`root`, `frame`, `render`, `wire_version`, `frame_limit`, `reset_frames`, `UiError`, `Node`  
+Metin: `text`, `heading`, `label`, `error`, `notice`, `toast`, `badge`, `status`  
+Girdi: `field`, `secret`, `area`, `number`, `choice`, `option`, `check`, `file`  
+Düzen: `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `card`, `divider`, `spacer`  
+Liste: `list_view`, `list_tile`, `chip`, `skeleton`, `empty_state`  
+Gezinme UI: `tabs`, `tab`, `panel`, `modal`, `wizard`, `step`, `link`, `image`  
+Tablo: `sheet`, `line`, `head_cell`, `cell`, `action_cell`  
+Ölçü: `meter`, `bars`, `bar`, `sparkline`, `spark_point`, `series`, `series_point`  
+Rota: `history`, `navigate`, `replace_route`, `nav_state`, `stack_reset`, `stack_push`, `stack_back`, `stack_sync`, `stack_top`, `stack_depth`  
+Tema: `theme`, `theme_state`  
+
+`nyx.ui_session`: `Event`, `poll_event`, `parse_event`  
+`nyx.ui_net` / `nyx.ui_rpc` / `nyx.ui_server`: oturum, RPC, asset
+
 Çizim kökü `root()` — anahtar `root` olan düğümdür. `render` teli döndürür. `frame` teli basar ve açık çerçeve sayısını `frame_limit` (8) ile sınırlar. Aşım `yeniden çizim sınırı`dır.
 
 Hızlı başlangıç: `docs/ui/QUICKSTART.md` / `QUICKSTART.tr.md`. İskelet: `templates/ui/`.

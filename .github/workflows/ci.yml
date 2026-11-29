@@ -478,6 +478,11 @@ jobs:
               fail=1
             fi
           done
+          echo "==> tests/blog_ui_test.nox"
+          if ! noxc test tests/blog_ui_test.nox; then
+            echo "FAILED: tests/blog_ui_test.nox"
+            fail=1
+          fi
           noxc build --target wasm32-freestanding examples/ui/hello.nox -o examples/ui/hello.wasm
           python3 - <<'PY'
           data = open("examples/ui/hello.wasm", "rb").read()

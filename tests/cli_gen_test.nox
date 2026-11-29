@@ -81,5 +81,10 @@ nox.test.assert_true(nox.strings.contains(wired, "<<NYX_GENERATED_ROUTES>>"), "m
 nox.test.assert_true(nox.fs.is_file(root + "/app/models/comment.nox"), "comment model")
 nox.test.assert_true(nox.fs.is_file(root + "/app/views/comment/index.html"), "comment view")
 
+if nox.fs.is_dir("templates/ui"):
+    nyx.cli_gen.generate_ui(root, "ui_page", ".")
+    nox.test.assert_true(nox.fs.is_file(root + "/ui_page/page.nox"), "ui page")
+    nox.test.assert_true(nox.fs.is_file(root + "/ui_page/index.html"), "ui html")
+
 nox.fs.remove_dir_all(root)
 print("cli_gen_test ok")

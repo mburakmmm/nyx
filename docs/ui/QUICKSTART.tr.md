@@ -40,7 +40,13 @@ python3 -m http.server 8765
 
 `http://127.0.0.1:8765/examples/ui/counter.html` açın. Oturum A ve B ayrı WASM örnekleridir. Tıklama sayfayı yenilemez.
 
-Kendi sayfanız için iskelet: `templates/ui/` (o dizindeki README).
+Kendi sayfanız için iskelet:
+
+```text
+nyx generate ui my_ui
+```
+
+Yeniden derleme döngüsü: `docs/ui/REBUILD.md`. Kabuk/akış örnekleri: `examples/ui/shell.nox`, `flow.nox`, `feed.nox`, `charts.nox`.
 
 ## 3. Oturumlu CRUD (Nyx sunucu)
 

@@ -367,3 +367,22 @@ def generate_new(dest_parent: str, name: str, templates_root: str) -> None:
     _copy_tree(src, dest, label)
     print("created: " + dest + "/")
     print("  cd " + dest + " && noxc fetch && NYX_ENV=development noxc run main.nox")
+
+def generate_ui(dest_parent: str, name: str, templates_root: str) -> None:
+    if len(name) == 0:
+        raise CliGenError("usage: nyx generate ui <name>")
+    src: str = templates_root + "/templates/ui"
+    if not nox.fs.is_dir(src):
+        raise CliGenError("missing templates: " + src)
+    dest: str = _join(dest_parent, name)
+    if nox.fs.exists(dest):
+        raise CliGenError("exists: " + dest)
+    label: str = name
+    parts: list[str] = nox.strings.split(name, "/")
+    if len(parts) > 0:
+        label = parts[len(parts) - 1]
+    _copy_tree(src, dest, label)
+    print("created: " + dest + "/")
+    print("  noxc build --target wasm32-freestanding --asyncify " + dest + "/page.nox -o " + dest + "/page.wasm")
+    print("  # serve Nyx repo root, open " + dest + "/index.html")
+    print("  # rebuild loop: docs/ui/REBUILD.md")

@@ -88,6 +88,9 @@ def build_root() -> Command:
     channel: Command = Command("channel", "Cable channel stub")
     _with_name(channel, "channel name")
     gen.add_subcommand(channel)
+    ui: Command = Command("ui", "Copy the UI page template")
+    _with_name(ui, "directory name")
+    gen.add_subcommand(ui)
     root.add_subcommand(gen)
 
     db: Command = Command("db", "Migrations, schema and seeds")
@@ -200,6 +203,9 @@ def dispatch(res: CliResult) -> int:
         if name == "channel":
             nyx.cli_gen.generate_channel(".", res.context.get_str("name"))
             return 0
+        if name == "ui":
+            nyx.cli_gen.generate_ui(".", res.context.get_str("name"), templates_root())
+            return 0
         if name == "migrate" or name == "rollback" or name == "schema" or name == "seed":
             return cmd_db(name)
         if name == "work" or name == "dead":
@@ -212,7 +218,7 @@ def dispatch(res: CliResult) -> int:
             print(read_version())
             return 0
         if name == "generate":
-            print("usage: nyx generate model|controller|scaffold|migration|auth|mailer|job|channel")
+            print("usage: nyx generate model|controller|scaffold|migration|auth|mailer|job|channel|ui")
             return 1
         if name == "db":
             print("usage: nyx db migrate|rollback|schema|seed")

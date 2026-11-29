@@ -40,7 +40,13 @@ python3 -m http.server 8765
 
 Open `http://127.0.0.1:8765/examples/ui/counter.html`. Session A and B are separate WASM instances. Clicks must not reload the page.
 
-Starter copy for your own page: `templates/ui/` (see that README).
+Starter copy for your own page:
+
+```text
+nyx generate ui my_ui
+```
+
+Rebuild loop: `docs/ui/REBUILD.md`. Examples: `examples/ui/shell.nox`, `flow.nox`, `feed.nox`, `charts.nox`.
 
 ## 3. Authenticated CRUD (Nyx server)
 

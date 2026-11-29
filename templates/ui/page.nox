@@ -1,7 +1,7 @@
 # Starter interactive page. Author writes Nox only.
-# Build from the Nyx repository root:
-#   noxc build --target wasm32-freestanding --asyncify templates/ui/page.nox -o templates/ui/page.wasm
-# Serve the repo root, then open templates/ui/index.html.
+#   nyx generate ui my_page
+#   noxc build --target wasm32-freestanding --asyncify my_page/page.nox -o my_page/page.wasm
+# Serve the Nyx repo root, then open my_page/index.html. Rebuild: docs/ui/REBUILD.md
 
 import nyx.ui
 import nyx.ui_session
@@ -18,11 +18,13 @@ class State:
 
 def view(state: State) -> Node:
     page: Node = nyx.ui.root()
-    nyx.ui.heading(page, "Sayaç " + str(state.n), 1, "title")
-    nyx.ui.text(page, state.name, "echo")
-    nyx.ui.label(page, "Ad", "name", "name_label")
-    nyx.ui.field(page, state.name, "name", "name")
-    nyx.ui.button(page, "Artır", "inc", "plus")
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    bar: Node = nyx.ui.app_bar(shell, "Sayaç " + str(state.n), "bar")
+    body: Node = nyx.ui.column(shell, "body")
+    nyx.ui.text(body, state.name, "echo")
+    nyx.ui.label(body, "Ad", "name", "name_label")
+    nyx.ui.field(body, state.name, "name", "name")
+    nyx.ui.button(body, "Artır", "inc", "plus")
     return page
 
 def apply(state: State, ev: Event) -> None:
