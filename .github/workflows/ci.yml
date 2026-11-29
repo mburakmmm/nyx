@@ -491,13 +491,22 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright Chromium and Firefox
         run: |
           mkdir -p "$RUNNER_TEMP/nyx-browser"
           npm init -y --prefix "$RUNNER_TEMP/nyx-browser"
           npm install --prefix "$RUNNER_TEMP/nyx-browser" playwright
-          npm exec --prefix "$RUNNER_TEMP/nyx-browser" -- playwright install --with-deps chromium
+          npm exec --prefix "$RUNNER_TEMP/nyx-browser" -- playwright install --with-deps chromium firefox
 
-      - name: Browser
+      - name: Browser Chromium
         run: |
-          NYX_PLAYWRIGHT="$RUNNER_TEMP/nyx-browser/node_modules/playwright/index.mjs" node examples/ui-spike/ci-browser.mjs
+          NYX_PLAYWRIGHT="$RUNNER_TEMP/nyx-browser/node_modules/playwright/index.mjs" \
+          NYX_BROWSER=chromium \
+          node examples/ui-spike/ci-browser.mjs
+
+      - name: Browser Firefox
+        run: |
+          NYX_PLAYWRIGHT="$RUNNER_TEMP/nyx-browser/node_modules/playwright/index.mjs" \
+          NYX_BROWSER=firefox \
+          NYX_UI_PORT=8773 \
+          node examples/ui-spike/ci-browser.mjs

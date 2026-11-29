@@ -1,7 +1,7 @@
 # Nyx UI — WASM uygunluğu
 
 **Tarih:** 16 Kasım 2026 (ilk ölçüm). Yeniden derleme 29 Kasım 2026, `noxc 2.2.113`.  
-**Nyx:** `0.30.17` pin’i Nox **2.2.113**. İlk UI ölçümü `89b0c2d` / Nox `v2.1.186` (`5cf4f63`) üzerindedir.  
+**Nyx:** `0.30.18` pin’i Nox **2.2.113**. İlk UI ölçümü `89b0c2d` / Nox `v2.1.186` (`5cf4f63`) üzerindedir.  
 **Çalıştırılan derleyici (bugün):** `noxc 2.2.113` (`~/.nox-lang/bin/noxc`). Zig `0.16.0`, `wasm-opt` 133, Node `v26.13.0`.
 
 Yayın adresi [noxlang.com/docs/tools/wasm](https://noxlang.com/docs/tools/wasm/) ile depodaki `docs/tools/wasm.md` aynı makaledir. Sitede ayrı bir sürüm damgası yok. Aşağıda “sayfa” bu metindir. “Bugün” bu makinede çalışan komutlardır.

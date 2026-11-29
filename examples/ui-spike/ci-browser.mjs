@@ -4,7 +4,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const playwrightSpec = process.env.NYX_PLAYWRIGHT
   ? pathToFileURL(process.env.NYX_PLAYWRIGHT).href
   : "playwright";
-const { chromium } = await import(playwrightSpec);
+const playwright = await import(playwrightSpec);
+const engineName = (process.env.NYX_BROWSER || "chromium").toLowerCase();
+const engine = playwright[engineName];
+if (!engine || typeof engine.launch !== "function") {
+  throw new Error("desteklenmeyen tarayıcı: " + engineName);
+}
 
 const port = process.env.NYX_UI_PORT || "8772";
 const origin = "http://127.0.0.1:" + port;
@@ -36,7 +41,7 @@ try {
     look();
   });
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await engine.launch({ headless: true });
   try {
     const page = await browser.newPage();
     await page.goto(origin + "/examples/ui/index.html");
@@ -58,7 +63,7 @@ try {
   } finally {
     await browser.close();
   }
-  console.log("ci-browser ok");
+  console.log("ci-browser ok " + engineName);
 } finally {
   child.kill("SIGTERM");
 }
