@@ -1,0 +1,38 @@
+import nox.test
+import nyx.ui
+from nyx.ui import UiError, Node
+
+nyx.ui.theme("dark", "compact", "slate")
+nox.test.assert_eq_str(nyx.ui.theme_state(), "dark compact slate", "state")
+
+page: Node = nyx.ui.root()
+nyx.ui.text(page, "tema", "t")
+nyx.ui.reset_frames()
+# frame yazdırır; yakalamak için render + tema satırını theme_state ile doğrularız
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(wire.find("nyx-ui 1") == 0, "wire")
+
+bad: bool = False
+try:
+    nyx.ui.theme("neon", "cozy", "forest")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "mode")
+
+den: bool = False
+try:
+    nyx.ui.theme("light", "huge", "forest")
+except UiError:
+    den = True
+nox.test.assert_true(den, "density")
+
+tone: bool = False
+try:
+    nyx.ui.theme("light", "cozy", "purple")
+except UiError:
+    tone = True
+nox.test.assert_true(tone, "tone")
+
+nyx.ui.theme("light", "cozy", "ink")
+nox.test.assert_eq_str(nyx.ui.theme_state(), "light cozy ink", "ink")
+print("theme_test ok")

@@ -10,12 +10,22 @@ from nyx.ui_session import Event
 class Shell:
     route: str
     drawer: int
+    mode: str
+    density: str
+    tone: str
 
     def __init__(self: Shell) -> None:
         self.route = "home"
         self.drawer = 1
+        self.mode = "system"
+        self.density = "cozy"
+        self.tone = "forest"
+
+def _paint_theme(state: Shell) -> None:
+    nyx.ui.theme(state.mode, state.density, state.tone)
 
 def view(state: Shell) -> Node:
+    _paint_theme(state)
     page: Node = nyx.ui.root()
     shell: Node = nyx.ui.scaffold(page, "shell")
     bar: Node = nyx.ui.app_bar(shell, "Nyx Kabuk", "bar")
@@ -24,6 +34,7 @@ def view(state: Shell) -> Node:
     menu: Node = nyx.ui.list_view(draw, "menu")
     nyx.ui.list_tile(menu, "Ev", "home", "home")
     nyx.ui.list_tile(menu, "Kartlar", "cards", "cards")
+    nyx.ui.list_tile(menu, "Tema", "theme", "theme")
     nyx.ui.list_tile(menu, "Hakkında", "about", "about")
     nyx.ui.divider(draw, "div")
     nyx.ui.link(draw, "Notlar", "notes_link", "notes_link")
@@ -42,6 +53,17 @@ def view(state: Shell) -> Node:
         nyx.ui.button(card, "Tamam", "ok", "ok")
         card2: Node = nyx.ui.card(body, "c2")
         nyx.ui.text(card2, "İkinci kart gövdesi.", "c2t")
+    if state.route == "theme":
+        nyx.ui.heading(body, "Tema", 2, "h")
+        nyx.ui.text(body, "kip " + state.mode + " / " + state.density + " / " + state.tone, "cur")
+        nyx.ui.button(body, "Açık", "mode_light", "mode_light")
+        nyx.ui.button(body, "Koyu", "mode_dark", "mode_dark")
+        nyx.ui.button(body, "Sistem", "mode_system", "mode_system")
+        nyx.ui.button(body, "Sıkı", "den_compact", "den_compact")
+        nyx.ui.button(body, "Rahat", "den_cozy", "den_cozy")
+        nyx.ui.button(body, "Forest", "tone_forest", "tone_forest")
+        nyx.ui.button(body, "Slate", "tone_slate", "tone_slate")
+        nyx.ui.button(body, "Ink", "tone_ink", "tone_ink")
     if state.route == "about":
         nyx.ui.heading(body, "Hakkında", 2, "h")
         nyx.ui.text(body, "Görsel yolu yalnız göreli; bağlantı olay kimliği taşır.", "about")
@@ -54,7 +76,7 @@ def apply(state: Shell, ev: Event) -> None:
         else:
             state.drawer = 0
         return
-    if ev.kind == "click" and (ev.name == "home" or ev.name == "cards" or ev.name == "about"):
+    if ev.kind == "click" and (ev.name == "home" or ev.name == "cards" or ev.name == "about" or ev.name == "theme"):
         state.route = ev.name
         nyx.ui.navigate(ev.name)
         return
@@ -64,14 +86,39 @@ def apply(state: Shell, ev: Event) -> None:
     if ev.kind == "click" and ev.name == "ok":
         state.route = "home"
         return
+    if ev.kind == "click" and ev.name == "mode_light":
+        state.mode = "light"
+        return
+    if ev.kind == "click" and ev.name == "mode_dark":
+        state.mode = "dark"
+        return
+    if ev.kind == "click" and ev.name == "mode_system":
+        state.mode = "system"
+        return
+    if ev.kind == "click" and ev.name == "den_compact":
+        state.density = "compact"
+        return
+    if ev.kind == "click" and ev.name == "den_cozy":
+        state.density = "cozy"
+        return
+    if ev.kind == "click" and ev.name == "tone_forest":
+        state.tone = "forest"
+        return
+    if ev.kind == "click" and ev.name == "tone_slate":
+        state.tone = "slate"
+        return
+    if ev.kind == "click" and ev.name == "tone_ink":
+        state.tone = "ink"
+        return
     if ev.kind == "nav":
-        if ev.name == "home" or ev.name == "cards" or ev.name == "about":
+        if ev.name == "home" or ev.name == "cards" or ev.name == "about" or ev.name == "theme":
             state.route = ev.name
         return
 
 def run() -> None:
     state: Shell = Shell()
     nyx.ui.history()
+    _paint_theme(state)
     while True:
         nyx.ui.frame(view(state))
         ev: Event = nyx.ui_session.poll_event()

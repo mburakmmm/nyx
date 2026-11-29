@@ -563,6 +563,7 @@ export class UiSession extends UiDriver {
       if (command === "listen") this._armHistory();
       else if (command.startsWith("push ")) this._writeRoute(command.slice(5), false);
       else if (command.startsWith("replace ")) this._writeRoute(command.slice(8), true);
+      else if (command.startsWith("theme ")) this._applyTheme(command.slice(6));
       i += 1;
     }
   }
@@ -589,6 +590,15 @@ export class UiSession extends UiDriver {
     const next = url.pathname + url.search;
     if (replace) history.replaceState({ nyx: route }, "", next);
     else history.pushState({ nyx: route }, "", next);
+  }
+
+  _applyTheme(spec) {
+    if (typeof document === "undefined") return;
+    const parts = spec.trim().split(/\s+/);
+    const root = document.documentElement;
+    if (parts[0]) root.dataset.nyxTheme = parts[0];
+    if (parts[1]) root.dataset.nyxDensity = parts[1];
+    if (parts[2]) root.dataset.nyxTone = parts[2];
   }
 
   dispose() {

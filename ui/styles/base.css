@@ -1,24 +1,81 @@
 :root {
   color-scheme: light dark;
-  --nyx-bg: #f4f1ea;
-  --nyx-fg: #1c1915;
-  --nyx-muted: #5c564c;
+  --nyx-bg: #e8eee9;
+  --nyx-fg: #14201a;
+  --nyx-muted: #4d5c54;
   --nyx-accent: #0f6e56;
-  --nyx-surface: #fffdf8;
+  --nyx-surface: #f7faf8;
   --nyx-focus: #0b57d0;
   --nyx-space: 1rem;
   --nyx-font: "Iowan Old Style", Palatino, Georgia, serif;
+  --nyx-motion: 180ms;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --nyx-bg: #141311;
-    --nyx-fg: #f4f1ea;
-    --nyx-muted: #b7b0a4;
-    --nyx-accent: #7dcea0;
-    --nyx-surface: #1e1c19;
+  :root:not([data-nyx-theme="light"]) {
+    --nyx-bg: #101612;
+    --nyx-fg: #e8eee9;
+    --nyx-muted: #9aaba2;
+    --nyx-accent: #5fbf95;
+    --nyx-surface: #1a221d;
     --nyx-focus: #9ec1ff;
   }
+}
+
+:root[data-nyx-theme="light"] {
+  color-scheme: light;
+  --nyx-bg: #e8eee9;
+  --nyx-fg: #14201a;
+  --nyx-muted: #4d5c54;
+  --nyx-accent: #0f6e56;
+  --nyx-surface: #f7faf8;
+  --nyx-focus: #0b57d0;
+}
+
+:root[data-nyx-theme="dark"] {
+  color-scheme: dark;
+  --nyx-bg: #101612;
+  --nyx-fg: #e8eee9;
+  --nyx-muted: #9aaba2;
+  --nyx-accent: #5fbf95;
+  --nyx-surface: #1a221d;
+  --nyx-focus: #9ec1ff;
+}
+
+:root[data-nyx-tone="slate"] {
+  --nyx-bg: #e6eaef;
+  --nyx-fg: #151a22;
+  --nyx-muted: #5a6573;
+  --nyx-accent: #2f5d8a;
+  --nyx-surface: #f4f6f9;
+}
+
+:root[data-nyx-theme="dark"][data-nyx-tone="slate"] {
+  --nyx-bg: #12151a;
+  --nyx-fg: #e6eaef;
+  --nyx-muted: #9aa5b5;
+  --nyx-accent: #7aa2c9;
+  --nyx-surface: #1c222b;
+}
+
+:root[data-nyx-tone="ink"] {
+  --nyx-bg: #eceae6;
+  --nyx-fg: #121212;
+  --nyx-muted: #5c5c5c;
+  --nyx-accent: #222222;
+  --nyx-surface: #f8f7f5;
+}
+
+:root[data-nyx-theme="dark"][data-nyx-tone="ink"] {
+  --nyx-bg: #0e0e0e;
+  --nyx-fg: #eceae6;
+  --nyx-muted: #a0a0a0;
+  --nyx-accent: #d0d0d0;
+  --nyx-surface: #1a1a1a;
+}
+
+:root[data-nyx-density="compact"] {
+  --nyx-space: 0.65rem;
 }
 
 body {
@@ -57,6 +114,12 @@ body {
   border: 0;
   padding: 0.5rem 1rem;
   margin: 0 0.5rem 0.5rem 0;
+  transition: transform var(--nyx-motion) ease, filter var(--nyx-motion) ease;
+}
+
+.nyx-button:active {
+  transform: scale(0.97);
+  filter: brightness(0.95);
 }
 
 .nyx-input,
@@ -342,6 +405,12 @@ body {
   background: var(--nyx-surface);
   padding: var(--nyx-space);
   border-bottom: 1px solid var(--nyx-muted);
+  transition: opacity var(--nyx-motion) ease, transform var(--nyx-motion) ease;
+}
+
+.nyx-drawer[hidden] {
+  opacity: 0;
+  transform: translateY(-0.35rem);
 }
 
 .nyx-list {
@@ -376,6 +445,18 @@ body {
   padding: var(--nyx-space);
   margin: 0 0 var(--nyx-space);
   border: 1px solid var(--nyx-muted);
+  animation: nyx-rise var(--nyx-motion) ease;
+}
+
+@keyframes nyx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .nyx-divider {
@@ -439,11 +520,19 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --nyx-motion: 0.01ms;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .nyx-button:active {
+    transform: none;
   }
 }

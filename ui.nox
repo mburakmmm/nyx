@@ -329,6 +329,10 @@ def bar(parent: Node, value: str, amount: int, key: str) -> None:
 
 _nav_mode: str = ""
 _nav_path: str = ""
+_theme_on: int = 0
+_theme_mode: str = "system"
+_theme_density: str = "cozy"
+_theme_tone: str = "forest"
 
 def history() -> None:
     if len(_nav_mode) == 0:
@@ -365,6 +369,28 @@ def _take_nav() -> str:
         return "H listen\nH replace " + path + "\n"
     return ""
 
+def theme(mode: str, density: str, tone: str) -> None:
+    if mode != "system" and mode != "light" and mode != "dark":
+        raise UiError("tema kip light, dark veya system olur")
+    if density != "cozy" and density != "compact":
+        raise UiError("yoğunluk cozy veya compact olur")
+    if tone != "forest" and tone != "slate" and tone != "ink":
+        raise UiError("ton forest, slate veya ink olur")
+    _theme_mode = mode
+    _theme_density = density
+    _theme_tone = tone
+    _theme_on = 1
+
+def theme_state() -> str:
+    if _theme_on == 0:
+        return ""
+    return _theme_mode + " " + _theme_density + " " + _theme_tone
+
+def _take_theme() -> str:
+    if _theme_on == 0:
+        return ""
+    return "H theme " + _theme_mode + " " + _theme_density + " " + _theme_tone + "\n"
+
 def _token(value: str) -> str:
     if len(value) == 0:
         return "-"
@@ -396,7 +422,7 @@ def frame(node: Node) -> None:
         print("yeniden çizim sınırı")
         raise UiError("yeniden çizim sınırı")
     body: str = render(node)
-    extra: str = _take_nav()
+    extra: str = _take_nav() + _take_theme()
     if len(extra) == 0:
         print(body)
         return

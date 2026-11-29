@@ -299,11 +299,12 @@ Kapı: `examples/ui/shell.nox` tek Nox dosyasında masaüstü+mobil kabuk. Kapı
 
 ### Faz 16 — Tema, hareket, yoğunluk
 
-Kapı: token değişince örnekler temayı değiştirir; a11y bozulmaz.
+Kapı: token değişince örnekler temayı değiştirir; a11y bozulmaz. Kapı geçti.
 
-- [ ] Nox’tan sınıf/ton seçimi (ham CSS yok)
-- [ ] Light/dark + yoğunluk
-- [ ] `prefers-reduced-motion` saygılı 2–3 yerleşik hareket
+- [x] Nox’tan sınıf/ton seçimi (`theme` / `H theme`, ham CSS yok)
+- [x] Light/dark + yoğunluk (`cozy`/`compact`) + ton (`forest`/`slate`/`ink`)
+- [x] `prefers-reduced-motion` saygılı hareket (drawer, card, button)
+- [x] `examples/ui/shell.nox` tema sayfası + `tests/ui/theme_test.nox`
 
 ### Faz 17 — Gezinme ve akış
 
