@@ -426,8 +426,9 @@ export class UiSession extends UiDriver {
     };
     this.onInput = (event) => {
       const target = event.target;
-      if (!target || !this.parent.contains(target) || target.tagName !== "INPUT") return;
-      if (target.type === "checkbox" || target.type === "file") return;
+      if (!target || !this.parent.contains(target)) return;
+      if (target.tagName !== "INPUT" && target.tagName !== "TEXTAREA") return;
+      if (target.tagName === "INPUT" && (target.type === "checkbox" || target.type === "file")) return;
       if (event.isComposing) return;
       const name = target.getAttribute("data-nyx-event");
       if (!name) return;
@@ -451,6 +452,31 @@ export class UiSession extends UiDriver {
       }
     };
     this.onKey = (event) => {
+      if (event.key === "Tab") {
+        const open = this.parent.querySelector(".nyx-modal:not([hidden])");
+        if (open && this.parent.contains(open)) {
+          const focusable = [...open.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")].filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1);
+          if (focusable.length > 0) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+              return;
+            }
+            if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+              return;
+            }
+            if (!open.contains(document.activeElement)) {
+              event.preventDefault();
+              first.focus();
+              return;
+            }
+          }
+        }
+      }
       if (event.key === "Escape") {
         const open = this.parent.querySelector(".nyx-modal:not([hidden])");
         if (!open) return;
@@ -563,6 +589,7 @@ export class UiSession extends UiDriver {
       if (command === "listen") this._armHistory();
       else if (command.startsWith("push ")) this._writeRoute(command.slice(5), false);
       else if (command.startsWith("replace ")) this._writeRoute(command.slice(8), true);
+      else if (command === "back") this._historyBack();
       else if (command.startsWith("theme ")) this._applyTheme(command.slice(6));
       i += 1;
     }
@@ -590,6 +617,11 @@ export class UiSession extends UiDriver {
     const next = url.pathname + url.search;
     if (replace) history.replaceState({ nyx: route }, "", next);
     else history.pushState({ nyx: route }, "", next);
+  }
+
+  _historyBack() {
+    if (typeof history === "undefined") return;
+    history.back();
   }
 
   _applyTheme(spec) {

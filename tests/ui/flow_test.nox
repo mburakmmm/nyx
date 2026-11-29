@@ -1,0 +1,44 @@
+import nox.test
+import nyx.ui
+from nyx.ui import UiError, Node
+
+nyx.ui.history()
+nyx.ui.stack_reset("home")
+nox.test.assert_eq_int(nyx.ui.stack_depth(), 1, "depth1")
+nox.test.assert_eq_str(nyx.ui.stack_top(), "home", "top home")
+
+nyx.ui.stack_push("flow")
+nox.test.assert_eq_int(nyx.ui.stack_depth(), 2, "depth2")
+nox.test.assert_eq_str(nyx.ui.stack_top(), "flow", "top flow")
+nox.test.assert_eq_str(nyx.ui.nav_state(), "push flow", "push")
+
+nyx.ui.stack_push("done")
+nyx.ui.stack_sync("flow")
+nox.test.assert_eq_int(nyx.ui.stack_depth(), 2, "sync truncate")
+nox.test.assert_eq_str(nyx.ui.stack_top(), "flow", "sync top")
+
+nyx.ui.stack_back()
+nox.test.assert_eq_int(nyx.ui.stack_depth(), 1, "after back")
+nox.test.assert_eq_str(nyx.ui.stack_top(), "home", "back home")
+
+page: Node = nyx.ui.root()
+wiz: Node = nyx.ui.wizard(page, 1, 3, "wiz")
+s0: Node = nyx.ui.step(wiz, "Bir", "s0")
+nyx.ui.text(s0, "a", "a")
+s1: Node = nyx.ui.step(wiz, "İki", "s1")
+nyx.ui.text(s1, "b", "b")
+s2: Node = nyx.ui.step(wiz, "Üç", "s2")
+nyx.ui.text(s2, "c", "c")
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(wire.find("N root/wiz wizard wiz root - 1") > 0, "wizard")
+nox.test.assert_true(wire.find("T root/wiz 3") > 0, "total")
+nox.test.assert_true(wire.find("N root/wiz/s1 step s1 root/wiz - 0") > 0, "step")
+
+bad: bool = False
+try:
+    nyx.ui.wizard(nyx.ui.root(), 3, 3, "x")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "step bound")
+
+print("flow_test ok")

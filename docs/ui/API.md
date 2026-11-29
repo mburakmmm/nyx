@@ -67,6 +67,8 @@ Kabuk: `scaffold` + `app_bar` + `drawer` + `list_view`/`list_tile`. `link(parent
 
 Tema: `theme(mode, density, tone)` — kip `system|light|dark`, yoğunluk `cozy|compact`, ton `forest|slate|ink`. Ham CSS yok; köprü `H theme …` satırını `data-nyx-*` olarak basar. `theme_state()` geçerli üçlüyü döner.
 
+Yığın: `stack_reset`, `stack_push`, `stack_back` (`H back` → `history.back`), `stack_sync`, `stack_top`, `stack_depth`. Sihirbaz: `wizard(parent, step, total, key)` + `step(parent, label, key)`. Modal açıkken Tab odak tuzağı; Escape kapatır. Örnek: `examples/ui/flow.nox`.
+
 `area(parent, value, event, key)` çok satırlı gövde (`textarea`). `notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
 
 ```nox

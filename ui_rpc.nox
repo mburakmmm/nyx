@@ -162,6 +162,10 @@ def _file_for(target: str) -> str:
         return "examples/ui/shell.html"
     if path == "/ui/shell.wasm":
         return "examples/ui/shell.wasm"
+    if path == "/ui/flow.html":
+        return "examples/ui/flow.html"
+    if path == "/ui/flow.wasm":
+        return "examples/ui/flow.wasm"
     if path == "/ui/assets/mark.svg":
         return "ui/assets/mark.svg"
     if path == "/ui/spike/session.js":
@@ -402,6 +406,8 @@ def install(application: Application) -> None:
     application.router.get("/ui/threads.wasm", _serve_file)
     application.router.get("/ui/shell.html", _serve_file)
     application.router.get("/ui/shell.wasm", _serve_file)
+    application.router.get("/ui/flow.html", _serve_file)
+    application.router.get("/ui/flow.wasm", _serve_file)
     application.router.get("/ui/assets/mark.svg", _serve_file)
     application.router.get("/ui/spike/session.js", _serve_file)
     application.router.get("/ui/spike/mount.js", _serve_file)

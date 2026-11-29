@@ -60,6 +60,8 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "tabs" or kind == "tab" or kind == "panel" or kind == "modal":
         return True
+    if kind == "wizard" or kind == "step":
+        return True
     if kind == "table" or kind == "tr" or kind == "th" or kind == "td":
         return True
     if kind == "meter" or kind == "status" or kind == "bars" or kind == "bar":
@@ -244,6 +246,21 @@ def modal(parent: Node, open: int, event: str, key: str) -> Node:
     _attach(parent, child)
     return child
 
+# step: 0-tabanlı seçili adım; total: adım sayısı (1–12). Çocuklar step panelleridir.
+def wizard(parent: Node, step: int, total: int, key: str) -> Node:
+    if total < 1 or total > 12:
+        raise UiError("sihirbaz adımı 1 ile 12 arasında olmalı")
+    if step < 0 or step >= total:
+        raise UiError("sihirbaz seçimi geçersiz")
+    child: Node = Node("wizard", key, str(total), step, "")
+    _attach(parent, child)
+    return child
+
+def step(parent: Node, label: str, key: str) -> Node:
+    child: Node = Node("step", key, label, 0, "")
+    _attach(parent, child)
+    return child
+
 def number(parent: Node, value: str, event: str, key: str) -> None:
     if len(event) == 0 or not _event_ok(event):
         raise UiError("sayı olay kimliği boş veya geçersiz")
@@ -329,6 +346,8 @@ def bar(parent: Node, value: str, amount: int, key: str) -> None:
 
 _nav_mode: str = ""
 _nav_path: str = ""
+_nav_back: int = 0
+_stack: list[str] = []
 _theme_on: int = 0
 _theme_mode: str = "system"
 _theme_density: str = "cozy"
@@ -355,19 +374,88 @@ def navigate(path: str) -> None:
 def replace_route(path: str) -> None:
     _remember_nav("replace", path)
 
+def stack_reset(root: str) -> None:
+    if len(root) == 0 or not _event_ok(root):
+        raise UiError("yığın kökü geçersiz")
+    nxt: list[str] = []
+    nxt.append(root)
+    _stack = nxt
+    replace_route(root)
+
+def stack_push(route: str) -> None:
+    if len(route) == 0 or not _event_ok(route):
+        raise UiError("yığın yolu geçersiz")
+    nxt: list[str] = []
+    i: int = 0
+    while i < len(_stack):
+        nxt.append(_stack[i])
+        i = i + 1
+    nxt.append(route)
+    _stack = nxt
+    navigate(route)
+
+def stack_back() -> None:
+    if len(_stack) <= 1:
+        return
+    nxt: list[str] = []
+    i: int = 0
+    last: int = len(_stack) - 1
+    while i < last:
+        nxt.append(_stack[i])
+        i = i + 1
+    _stack = nxt
+    _nav_back = 1
+
+def stack_sync(route: str) -> None:
+    if len(route) == 0 or not _event_ok(route):
+        raise UiError("yığın yolu geçersiz")
+    if len(_stack) == 0:
+        _stack.append(route)
+        return
+    i: int = 0
+    found: int = -1
+    while i < len(_stack):
+        if _stack[i] == route:
+            found = i
+        i = i + 1
+    if found < 0:
+        nxt: list[str] = []
+        nxt.append(route)
+        _stack = nxt
+        return
+    cut: list[str] = []
+    j: int = 0
+    while j <= found:
+        cut.append(_stack[j])
+        j = j + 1
+    _stack = cut
+
+def stack_top() -> str:
+    if len(_stack) == 0:
+        return ""
+    return _stack[len(_stack) - 1]
+
+def stack_depth() -> int:
+    return len(_stack)
+
 def _take_nav() -> str:
     mode: str = _nav_mode
     path: str = _nav_path
+    back: int = _nav_back
+    _nav_back = 0
     if mode == "push" or mode == "replace":
         _nav_mode = "listen"
         _nav_path = ""
-    if mode == "listen":
-        return "H listen\n"
+    out: str = ""
+    if mode == "listen" or mode == "push" or mode == "replace" or back != 0:
+        out = "H listen\n"
     if mode == "push":
-        return "H listen\nH push " + path + "\n"
+        out = out + "H push " + path + "\n"
     if mode == "replace":
-        return "H listen\nH replace " + path + "\n"
-    return ""
+        out = out + "H replace " + path + "\n"
+    if back != 0:
+        out = out + "H back\n"
+    return out
 
 def theme(mode: str, density: str, tone: str) -> None:
     if mode != "system" and mode != "light" and mode != "dark":

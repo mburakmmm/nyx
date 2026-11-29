@@ -1,0 +1,139 @@
+# Yığın gezinme + sihirbaz + onay penceresi (odak tuzağı).
+# Derleme: noxc build --target wasm32-freestanding --asyncify examples/ui/flow.nox -o examples/ui/flow.wasm
+
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class Flow:
+    route: str
+    step: int
+    name: str
+    city: str
+    confirm: int
+    name_err: str
+    city_err: str
+
+    def __init__(self: Flow) -> None:
+        self.route = "home"
+        self.step = 0
+        self.name = ""
+        self.city = ""
+        self.confirm = 0
+        self.name_err = ""
+        self.city_err = ""
+
+def view(state: Flow) -> Node:
+    page: Node = nyx.ui.root()
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    bar: Node = nyx.ui.app_bar(shell, "Akış", "bar")
+    if nyx.ui.stack_depth() > 1:
+        nyx.ui.button(bar, "Geri", "back", "back")
+    body: Node = nyx.ui.column(shell, "body")
+    if state.route == "home":
+        nyx.ui.heading(body, "Başla", 2, "h")
+        nyx.ui.text(body, "Çok adımlı form ve tarayıcı geri/ileri.", "lead")
+        nyx.ui.button(body, "Kayıt akışı", "start", "start")
+    if state.route == "flow":
+        wiz: Node = nyx.ui.wizard(body, state.step, 3, "wiz")
+        s0: Node = nyx.ui.step(wiz, "Ad", "s0")
+        nyx.ui.label(s0, "Ad", "name", "name_l")
+        nyx.ui.field(s0, state.name, "name", "name")
+        if len(state.name_err) > 0:
+            nyx.ui.error(s0, state.name_err, "name", "name_e")
+        nyx.ui.button(s0, "İleri", "next", "next0")
+        s1: Node = nyx.ui.step(wiz, "Şehir", "s1")
+        nyx.ui.label(s1, "Şehir", "city", "city_l")
+        nyx.ui.field(s1, state.city, "city", "city")
+        if len(state.city_err) > 0:
+            nyx.ui.error(s1, state.city_err, "city", "city_e")
+        nyx.ui.button(s1, "Geri adım", "prev", "prev1")
+        nyx.ui.button(s1, "İleri", "next", "next1")
+        s2: Node = nyx.ui.step(wiz, "Özet", "s2")
+        nyx.ui.text(s2, state.name + " / " + state.city, "sum")
+        nyx.ui.button(s2, "Geri adım", "prev", "prev2")
+        nyx.ui.button(s2, "Onayla", "ask", "ask")
+    if state.route == "done":
+        nyx.ui.heading(body, "Tamam", 2, "h")
+        nyx.ui.notice(body, "Kayıt alındı", 1, "ok")
+        nyx.ui.button(body, "Başa dön", "home", "home")
+    dialog: Node = nyx.ui.modal(page, state.confirm, "cancel", "dlg")
+    nyx.ui.heading(dialog, "Onay", 3, "dh")
+    nyx.ui.text(dialog, "Gönderilsin mi?", "dq")
+    nyx.ui.button(dialog, "İptal", "cancel", "cancel")
+    nyx.ui.button(dialog, "Gönder", "send", "send")
+    return page
+
+def apply(state: Flow, ev: Event) -> None:
+    if ev.kind == "input" and ev.name == "name":
+        state.name = ev.value
+        return
+    if ev.kind == "input" and ev.name == "city":
+        state.city = ev.value
+        return
+    if ev.kind == "click" and ev.name == "start":
+        state.step = 0
+        state.name = ""
+        state.city = ""
+        state.name_err = ""
+        state.city_err = ""
+        state.route = "flow"
+        nyx.ui.stack_push("flow")
+        return
+    if ev.kind == "click" and ev.name == "back":
+        nyx.ui.stack_back()
+        return
+    if ev.kind == "click" and ev.name == "next":
+        if state.step == 0:
+            state.name_err = ""
+            if len(state.name) == 0:
+                state.name_err = "ad gerekli"
+                return
+            state.step = 1
+            return
+        if state.step == 1:
+            state.city_err = ""
+            if len(state.city) == 0:
+                state.city_err = "şehir gerekli"
+                return
+            state.step = 2
+            return
+        return
+    if ev.kind == "click" and ev.name == "prev":
+        if state.step > 0:
+            state.step = state.step - 1
+        return
+    if ev.kind == "click" and ev.name == "ask":
+        state.confirm = 1
+        return
+    if ev.kind == "click" and ev.name == "cancel":
+        state.confirm = 0
+        return
+    if ev.kind == "click" and ev.name == "send":
+        state.confirm = 0
+        state.route = "done"
+        nyx.ui.stack_push("done")
+        return
+    if ev.kind == "click" and ev.name == "home":
+        state.route = "home"
+        nyx.ui.stack_reset("home")
+        return
+    if ev.kind == "nav":
+        nyx.ui.stack_sync(ev.name)
+        if ev.name == "home" or ev.name == "flow" or ev.name == "done":
+            state.route = ev.name
+        return
+
+def run() -> None:
+    state: Flow = Flow()
+    nyx.ui.history()
+    nyx.ui.stack_reset("home")
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

@@ -401,6 +401,13 @@ body {
   flex: 1;
 }
 
+.nyx-app_bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
 .nyx-drawer {
   background: var(--nyx-surface);
   padding: var(--nyx-space);
@@ -475,6 +482,32 @@ body {
   max-width: 4rem;
   height: auto;
   margin: 0 0 var(--nyx-space);
+}
+
+.nyx-wizard {
+  background: transparent;
+  padding: 0;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-wizard-progress {
+  margin: 0 0 var(--nyx-space);
+  color: var(--nyx-muted);
+}
+
+.nyx-step {
+  background: var(--nyx-surface);
+  padding: var(--nyx-space);
+  border: 1px solid var(--nyx-muted);
+}
+
+.nyx-step[hidden] {
+  display: none;
+}
+
+.nyx-step h2 {
+  margin: 0 0 var(--nyx-space);
+  font-size: 1.1rem;
 }
 
 .nyx-scaffold > .nyx-column {

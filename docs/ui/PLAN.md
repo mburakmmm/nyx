@@ -308,10 +308,12 @@ Kapı: token değişince örnekler temayı değiştirir; a11y bozulmaz. Kapı ge
 
 ### Faz 17 — Gezinme ve akış
 
-Kapı: çok sayfalı örnek geri-ileri + deep link (`?r=`).
+Kapı: çok sayfalı örnek geri-ileri + deep link (`?r=`). Kapı geçti.
 
-- [ ] Yığın / sekmeli uygulama gezinmesi (`navigate` üzerine)
-- [ ] `wizard` / adım formu; odak tuzağı kalıpları
+- [x] Yığın gezinmesi (`stack_*` + `H back`, `navigate` üzerine)
+- [x] `wizard` / `step` adım formu
+- [x] Modal odak tuzağı (Tab döngüsü) + Escape
+- [x] `examples/ui/flow.nox` + `tests/ui/flow_test.nox`
 
 ### Faz 18 — Zengin liste ve geri bildirim
 

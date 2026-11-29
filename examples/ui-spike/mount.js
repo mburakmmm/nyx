@@ -144,7 +144,9 @@ function elementFor(node) {
     const bar = document.createElement("header");
     bar.setAttribute("role", "banner");
     const title = document.createElement("h1");
-    bar.append(title);
+    const actions = document.createElement("div");
+    actions.className = "nyx-app_bar-actions";
+    bar.append(title, actions);
     return bar;
   }
   if (node.kind === "tile") {
@@ -169,6 +171,26 @@ function elementFor(node) {
     img.decoding = "async";
     img.loading = "lazy";
     return img;
+  }
+  if (node.kind === "wizard") {
+    const el = document.createElement("div");
+    el.setAttribute("role", "group");
+    const progress = document.createElement("p");
+    progress.className = "nyx-wizard-progress";
+    progress.setAttribute("role", "status");
+    const steps = document.createElement("div");
+    steps.className = "nyx-wizard-steps";
+    el.append(progress, steps);
+    return el;
+  }
+  if (node.kind === "step") {
+    const el = document.createElement("section");
+    el.setAttribute("role", "region");
+    const title = document.createElement("h2");
+    const body = document.createElement("div");
+    body.className = "nyx-step-body";
+    el.append(title, body);
+    return el;
   }
   if (node.kind === "tabs") {
     const list = document.createElement("div");
@@ -367,6 +389,19 @@ function syncElement(el, node) {
   if (node.kind === "divider") {
     return;
   }
+  if (node.kind === "wizard") {
+    const progress = el.querySelector(".nyx-wizard-progress");
+    const total = parseInt(node.text, 10) || 1;
+    const label = "Adım " + String(node.level + 1) + " / " + String(total);
+    if (progress && progress.textContent !== label) progress.textContent = label;
+    el.dataset.nyxStep = String(node.level);
+    return;
+  }
+  if (node.kind === "step") {
+    const title = el.querySelector("h2");
+    if (title && title.textContent !== node.text) title.textContent = node.text;
+    return;
+  }
   if (node.kind === "meter") {
     const amount = node.level < 0 ? 0 : node.level > 100 ? 100 : node.level;
     el.setAttribute("aria-valuenow", String(amount));
@@ -396,7 +431,7 @@ function syncElement(el, node) {
     else el.setAttribute("hidden", "");
     el.dataset.nyxFocus = open && !was ? "open" : !open && was ? "close" : "";
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list" || node.kind === "wizard") {
     return;
   }
   if (el.textContent !== node.text) el.textContent = node.text;
@@ -486,15 +521,32 @@ function linkControls(parent, nodes, byId) {
         if (!heading.id) heading.id = node.id + "-title";
         dialog.setAttribute("aria-labelledby", heading.id);
       }
+      dialog.dataset.nyxTrap = dialog.dataset.nyxOpen === "1" ? "1" : "0";
       if (dialog.dataset.nyxFocus === "open") {
-        const button = dialog.querySelector("button");
-        if (button) button.focus();
+        const focusable = dialog.querySelector("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])");
+        if (focusable) focusable.focus();
       }
       if (dialog.dataset.nyxFocus === "close") {
         const back = parent.querySelector("[data-nyx-event='save']");
         if (back) back.focus();
       }
       dialog.dataset.nyxFocus = "";
+    }
+    if (node.kind === "wizard") {
+      const wizard = byId.get(node.id);
+      const steps = [];
+      let c = 0;
+      while (c < nodes.length) {
+        if (nodes[c].parent === node.id && nodes[c].kind === "step") steps.push(nodes[c]);
+        c += 1;
+      }
+      let s = 0;
+      while (s < steps.length) {
+        const panel = byId.get(steps[s].id);
+        if (s === node.level) panel.removeAttribute("hidden");
+        else panel.setAttribute("hidden", "");
+        s += 1;
+      }
     }
     i += 1;
   }
@@ -552,8 +604,13 @@ export function patchTree(parent, text, live) {
     i += 1;
   }
   for (const [parentId, desired] of groups) {
-    const host = parentId.length === 0 ? parent : byId.get(parentId);
-    if (!host) throw new Error("ebeveyn yok: " + parentId);
+    const owner = parentId.length === 0 ? parent : byId.get(parentId);
+    if (!owner) throw new Error("ebeveyn yok: " + parentId);
+    let host = owner;
+    const kind = owner.dataset ? owner.dataset.nyxKind : "";
+    if (kind === "app_bar") host = owner.querySelector(".nyx-app_bar-actions") || owner;
+    else if (kind === "wizard") host = owner.querySelector(".nyx-wizard-steps") || owner;
+    else if (kind === "step") host = owner.querySelector(".nyx-step-body") || owner;
     placeChildren(host, desired);
   }
   linkControls(parent, nodes, byId);
