@@ -459,19 +459,9 @@ def _break_stale_lock(dir_path: str, now: int) -> None:
         return
 
 def _write_owner(dir_path: str, token: str, until: int) -> None:
-    # Sabit `.nox-tmp` adı, dizin `rename` edilirken kalp atışıyla çakışır.
-    # Her yazım kendi geçici adını kullanır.
-    path: str = dir_path + "/owner"
-    tmp: str = dir_path + "/owner." + nox.uuid.uuid4() + ".tmp"
-    nox.fs.write_string(tmp, token + "\n" + str(until))
-    try:
-        nox.fs.rename(tmp, path)
-    except FsError as e:
-        try:
-            nox.fs.remove_file(tmp)
-        except FsError:
-            pass
-        raise e
+    # Lease yenilemede atomik rename şart değil; sabit `.nox-tmp` + rename
+    # macOS'ta eşzamanlı kalp atışıyla `could not replace` üretiyordu.
+    nox.fs.write_string(dir_path + "/owner", token + "\n" + str(until))
 
 def _try_create_lock(dir_path: str, token: str, now: int) -> bool:
     try:
