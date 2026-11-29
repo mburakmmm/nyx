@@ -574,9 +574,6 @@ class _LockBeat:
 # başka bir migrate global tekili kesemez.
 async def _beat_sqlite(db: Connection, token: str, beat: _LockBeat) -> None:
     try:
-        if not _refresh_sqlite(db, token):
-            beat.lost = True
-            return
         waited: int = 0
         while not beat.stop:
             nox.time.sleep_ms(50)
@@ -626,7 +623,9 @@ def _guard_sqlite(db: Connection, token: str, beat: _LockBeat) -> None:
     _pause_for_lock()
     if len(token) == 0:
         return
-    if beat.lost or not _sqlite_still_owned(db, token):
+    # beat.lost tek basina yetmez: yenileme FS yarisi false negatif verebilir.
+    # Diskteki owner token'a bak.
+    if not _sqlite_still_owned(db, token):
         raise DbError("migration kilidi kaybedildi")
 
 # Oturum kilidi lease kullanmaz. Uzun sorgu surerken sunucu kilidi tutar.
