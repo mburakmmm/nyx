@@ -154,9 +154,15 @@ nyx.ui.bar(chart, "alfa", 24, "b1")
 
 `nyx.ui_net`: `get_session`, `post_rpc` — aynı köken. İstemci yalnız `http://nyx-ui.invalid/...` ister; host sayfa kökenine çevirir.
 
-Kayıtlı sunucu işlemleri: `session.login`, `session.logout`, `notes.list`, `notes.create`, `notes.delete`, `board.page`, `files.list`, `files.upload`. Liste dışı ad `404` `kayitli degil`. `nyx.db` / `nyx.auth` istemci wasm grafiğinde yoktur.
+RPC kayıt defteri: `nyx.ui_rpc_reg` — `register(op, mutate, handler)`, `use_before` / `use_after`. Örnek uygulama `nyx.ui_rpc.install` varsayılan op’ları bağlar. `rpc.catalog` kayıtlı op listesini döner. Liste dışı ad `404` `kayitli degil`. `nyx.db` / `nyx.auth` istemci wasm grafiğinde yoktur.
 
-Dosya yükleme: `post_upload(csrf, generation, file_event)` → `POST /ui/upload`. Host seçilen dosyayı `content_b64` olarak ekler. Sunucu sınırı 64 KiB. Örnek: `examples/ui/forms.nox`.
+İptal: host yalnız **read** RPC’yi olay kuyruğuyla iptal eder; `mutate` (login/logout/create/delete/upload) tamamlanır.
+
+Dosya yükleme: `post_upload` → `POST /ui/upload` (≤64 KiB JSON+base64). Daha büyük dosyalar host `POST /ui/upload/stream` (≤8 MiB, octet-stream). İndirme: `GET /ui/download?id=N`. Örnek: `examples/ui/forms.nox`.
+
+Köprü: `/ui/runtime/session.js` (eski `/ui/spike/*` shim). Derleme: `nyx ui build|dev`. SSR kabuk: `nyx.ui_ssr.shell` / `write_page`.
+
+Tema: `theme(mode, density, tone)` — tone `forest|slate|ink|sand|rose`. `theme_tokens(radius, font, motion, space)` boşluksuz CSS değerleri.
 
 Kurulum sunucuda: `nyx.ui_rpc.install(application)`.
 

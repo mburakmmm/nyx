@@ -716,6 +716,10 @@ _theme_on: int = 0
 _theme_mode: str = "system"
 _theme_density: str = "cozy"
 _theme_tone: str = "forest"
+_theme_radius: str = ""
+_theme_font: str = ""
+_theme_motion: str = ""
+_theme_space: str = ""
 
 def history() -> None:
     if len(_nav_mode) == 0:
@@ -826,22 +830,55 @@ def theme(mode: str, density: str, tone: str) -> None:
         raise UiError("tema kip light, dark veya system olur")
     if density != "cozy" and density != "compact":
         raise UiError("yoğunluk cozy veya compact olur")
-    if tone != "forest" and tone != "slate" and tone != "ink":
-        raise UiError("ton forest, slate veya ink olur")
+    if tone != "forest" and tone != "slate" and tone != "ink" and tone != "sand" and tone != "rose":
+        raise UiError("ton forest, slate, ink, sand veya rose olur")
     _theme_mode = mode
     _theme_density = density
     _theme_tone = tone
     _theme_on = 1
+
+def _token_ok(value: str) -> bool:
+    if nox.strings.contains(value, " ") or nox.strings.contains(value, "\n"):
+        return False
+    return True
+
+def theme_tokens(radius: str, font: str, motion: str, space: str) -> None:
+    if len(radius) > 0 and not _token_ok(radius):
+        raise UiError("radius boşluksuz olur")
+    if len(font) > 0 and not _token_ok(font):
+        raise UiError("font boşluksuz olur (CSS yığını tire ile)")
+    if len(motion) > 0 and not _token_ok(motion):
+        raise UiError("motion boşluksuz olur")
+    if len(space) > 0 and not _token_ok(space):
+        raise UiError("space boşluksuz olur")
+    _theme_radius = radius
+    _theme_font = font
+    _theme_motion = motion
+    _theme_space = space
+    if _theme_on == 0:
+        _theme_on = 1
 
 def theme_state() -> str:
     if _theme_on == 0:
         return ""
     return _theme_mode + " " + _theme_density + " " + _theme_tone
 
+def _theme_extras() -> str:
+    out: str = ""
+    if len(_theme_radius) > 0:
+        out = out + " radius=" + _theme_radius
+    if len(_theme_font) > 0:
+        out = out + " font=" + _theme_font
+    if len(_theme_motion) > 0:
+        out = out + " motion=" + _theme_motion
+    if len(_theme_space) > 0:
+        out = out + " space=" + _theme_space
+    return out
+
 def _take_theme() -> str:
     if _theme_on == 0:
         return ""
-    return "H theme " + _theme_mode + " " + _theme_density + " " + _theme_tone + "\n"
+    return "H theme " + _theme_mode + " " + _theme_density + " " + _theme_tone + _theme_extras() + "\n"
 
 _reload_req: int = 0
 

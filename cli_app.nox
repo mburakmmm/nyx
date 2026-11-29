@@ -6,7 +6,10 @@ import nox.fs
 import nox.os
 import nox.process
 import nox.strings
+import nox.time
+from nox.fs import FileMetadata, FsError
 from nox.os import OsError
+from nox.process import ProcessError
 from nox.sqlite import Connection
 
 import nyx.cli_gen
@@ -34,7 +37,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.21"
+    return "0.30.22"
 
 def templates_root() -> str:
     root: str = ""
@@ -109,6 +112,16 @@ def build_root() -> Command:
     server: Command = Command("server", "Run main.nox")
     server.add_alias("s")
     root.add_subcommand(server)
+
+    ui_tools: Command = Command("ui", "UI wasm build and watch")
+    ui_build: Command = Command("build", "Build a UI .nox page to .wasm")
+    ui_build.add_argument("page", TYPE_STR, True, "", "path to page.nox")
+    ui_tools.add_subcommand(ui_build)
+    ui_dev: Command = Command("dev", "Watch a UI page and rebuild on change")
+    ui_dev.add_argument("page", TYPE_STR, True, "", "path to page.nox")
+    ui_tools.add_subcommand(ui_dev)
+    root.add_subcommand(ui_tools)
+
     root.add_subcommand(Command("version", "Print version"))
     return root
 
@@ -122,6 +135,58 @@ def run_noxc(script: str) -> int:
     if len(out.stderr) > 0:
         print(out.stderr)
     return out.status
+
+def _wasm_out(page: str) -> str:
+    if nox.strings.ends_with(page, ".nox"):
+        n: int = len(page)
+        return page[0:n - 4] + ".wasm"
+    return page + ".wasm"
+
+def cmd_ui_build(page: str) -> int:
+    if not nox.fs.is_file(page):
+        print("missing " + page)
+        return 1
+    out_path: str = _wasm_out(page)
+    # noxc build çıktısında NUL olursa process.Command ProcessError verir; sh üzerinden koş.
+    script: str = "noxc build --target wasm32-freestanding --asyncify " + page + " -o " + out_path
+    try:
+        out: nox.process.Output = nox.process.Command("sh").arg("-c").arg(script).run()
+        if len(out.stdout) > 0:
+            print(out.stdout)
+        if len(out.stderr) > 0:
+            print(out.stderr)
+        if out.status == 0:
+            print("wrote " + out_path)
+        return out.status
+    except ProcessError as e:
+        print(e.message)
+        return 1
+
+def cmd_ui_dev(page: str) -> int:
+    if not nox.fs.is_file(page):
+        print("missing " + page)
+        return 1
+    print("watching " + page + " (Ctrl+C to stop)")
+    last: int = -1
+    try:
+        meta: FileMetadata = nox.fs.metadata(page)
+        last = meta.modified_ms
+    except FsError:
+        last = -1
+    status: int = cmd_ui_build(page)
+    while True:
+        nox.time.sleep_ms(500)
+        now: int = last
+        try:
+            meta2: FileMetadata = nox.fs.metadata(page)
+            now = meta2.modified_ms
+        except FsError:
+            continue
+        if now != last:
+            last = now
+            print("rebuild " + page)
+            status = cmd_ui_build(page)
+    return status
 
 def cmd_db(name: str) -> int:
     cfg: Config = nyx.config.load()
@@ -206,6 +271,10 @@ def dispatch(res: CliResult) -> int:
         if name == "ui":
             nyx.cli_gen.generate_ui(".", res.context.get_str("name"), templates_root())
             return 0
+        if name == "build":
+            return cmd_ui_build(res.context.get_str("page"))
+        if name == "dev":
+            return cmd_ui_dev(res.context.get_str("page"))
         if name == "migrate" or name == "rollback" or name == "schema" or name == "seed":
             return cmd_db(name)
         if name == "work" or name == "dead":

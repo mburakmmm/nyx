@@ -496,6 +496,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: UI host unit + protocol benchmark
+        run: |
+          node tests/ui/cancel_policy_test.mjs
+          node benchmarks/ui/run.mjs
+
       - name: Install Playwright Chromium and Firefox
         run: |
           mkdir -p "$RUNNER_TEMP/nyx-browser"

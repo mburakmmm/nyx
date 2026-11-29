@@ -1,5 +1,4 @@
-# Kayıtlı RPC. İstemci işlem adı bu listedeyse çalışır.
-# Başka bir ad, fonksiyon olarak çağrılmaz.
+# Kayıtlı RPC. Op'lar ui_rpc_reg üzerinden; bilinmeyen ad çağrılmaz.
 # Yetki oturumdadır. nyx.auth bu modülde yoktur.
 
 import nox.fs
@@ -13,6 +12,7 @@ import nyx.params
 import nyx.response
 import nyx.runtime
 import nyx.storage
+import nyx.ui_rpc_reg
 from nox.db import Row, Statement
 from nox.http import HttpResponse
 from nox.json import JsonError
@@ -21,9 +21,12 @@ from nox.sqlite import Connection
 from nyx.app import Application
 from nyx.base64 import Base64Error
 from nyx.storage import StorageError
+from nyx.ui_rpc_reg import Registry
 
 _UPLOAD_MAX: int = 65536
+_UPLOAD_STREAM_MAX: int = 8388608
 _STORAGE_ROOT: str = "examples/ui/db/files"
+_registry: Registry = nyx.ui_rpc_reg.create()
 
 def _ada_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$mfyH9ExxDTnVhBto5sUtTYqkNjah5EQomkz/WO9kPHc$wCOXhvlNlLMk59N1vSrCurC+p5t6uZKvMQDpza8HCPU"
@@ -180,6 +183,20 @@ def _file_for(target: str) -> str:
         return "examples/ui/studio.wasm"
     if path == "/ui/assets/mark.svg":
         return "ui/assets/mark.svg"
+    if path == "/ui/runtime/session.js":
+        return "ui/runtime/session.js"
+    if path == "/ui/runtime/mount.js":
+        return "ui/runtime/mount.js"
+    if path == "/ui/runtime/protocol.js":
+        return "ui/runtime/protocol.js"
+    if path == "/ui/runtime/reconciler.js":
+        return "ui/runtime/reconciler.js"
+    if path == "/ui/runtime/host.js":
+        return "ui/runtime/host.js"
+    if path == "/ui/runtime/ui-worker.js":
+        return "ui/runtime/ui-worker.js"
+    if path == "/ui/runtime/thread-host.js":
+        return "ui/runtime/thread-host.js"
     if path == "/ui/spike/session.js":
         return "examples/ui-spike/session.js"
     if path == "/ui/spike/mount.js":
@@ -202,7 +219,7 @@ def _serve_file(ctx: Context) -> HttpResponse:
     headers["Content-Type"] = _ctype(path)
     resp: HttpResponse = HttpResponse(200, nox.fs.read_to_string(path), headers)
     route: str = nyx.params.path_only(ctx.request.target)
-    if route == "/ui/threads.html" or route == "/ui/threads.wasm" or route == "/ui/spike/thread-host.js" or route == "/ui/spike/host.js" or route == "/ui/styles/base.css":
+    if route == "/ui/threads.html" or route == "/ui/threads.wasm" or route == "/ui/spike/thread-host.js" or route == "/ui/spike/host.js" or route == "/ui/runtime/thread-host.js" or route == "/ui/runtime/host.js" or route == "/ui/styles/base.css":
         resp = nyx.response.with_header(resp, "Cross-Origin-Resource-Policy", "same-origin")
     if route != "/ui/threads.html":
         return resp
@@ -371,6 +388,49 @@ def _delete(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     stmt.execute()
     return _json(200, _envelope(secret, owner, gen, _notes_json(application.db, owner), ""))
 
+def _logout_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return _logout(application, gen)
+
+def _list_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return _list(application, gen)
+
+def _files_list_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return _files_list(application, gen)
+
+def _parse_int(s: str) -> int:
+    if len(s) == 0:
+        return -1
+    try:
+        v: JsonValue = nox.json.parse(s)
+        if nox.json.is_number(v):
+            return nox.json.as_int(v)
+    except JsonError:
+        return -1
+    return -1
+
+def _rpc_catalog(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    secret: str = application.config.secret_key
+    base: str = _envelope(secret, _owner(), gen, "", "")
+    n: int = len(base)
+    return _json(200, base[0:n - 1] + ",\"ops\":" + nyx.ui_rpc_reg.ops_json(_registry) + "}")
+
+def _bind_registry() -> None:
+    if len(_registry.ops) > 0:
+        return
+    nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login)
+    nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
+    nyx.ui_rpc_reg.register(_registry, "notes.list", 0, _list_rpc)
+    nyx.ui_rpc_reg.register(_registry, "notes.create", 1, _create)
+    nyx.ui_rpc_reg.register(_registry, "notes.delete", 1, _delete)
+    nyx.ui_rpc_reg.register(_registry, "board.page", 0, _board)
+    nyx.ui_rpc_reg.register(_registry, "files.list", 0, _files_list_rpc)
+    nyx.ui_rpc_reg.register(_registry, "files.upload", 1, _upload)
+    nyx.ui_rpc_reg.register(_registry, "rpc.catalog", 0, _rpc_catalog)
+
+def registry() -> Registry:
+    _bind_registry()
+    return _registry
+
 def _rpc(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key
     if len(ctx.request.body) > 4096:
@@ -379,33 +439,89 @@ def _rpc(application: Application, ctx: Context) -> HttpResponse:
         v: JsonValue = nox.json.parse(ctx.request.body)
         op: str = _field(v, "op")
         gen: int = _gen(v)
-        if op == "session.login":
-            return _login(application, v, gen)
-        if op == "session.logout":
-            return _logout(application, gen)
-        if op == "notes.list":
-            return _list(application, gen)
-        if op == "notes.create":
-            return _create(application, v, gen)
-        if op == "notes.delete":
-            return _delete(application, v, gen)
-        if op == "board.page":
-            return _board(application, v, gen)
-        if op == "files.list":
-            return _files_list(application, gen)
-        if op == "files.upload":
-            return _upload(application, v, gen)
+        _bind_registry()
+        hit: HttpResponse | None = nyx.ui_rpc_reg.dispatch(_registry, application, v, op, gen)
+        if hit != None:
+            return hit
         return _json(404, _envelope(secret, _owner(), gen, "", "kayitli degil"))
     except JsonError:
         return _json(400, _envelope(secret, _owner(), 0, "", "json degil"))
 
+def _header_val(ctx: Context, name: str) -> str:
+    got: str | None = nyx.params.header(ctx.request.headers, name)
+    if got == None:
+        return ""
+    return got
+
+def _store_owned(application: Application, owner: str, name: str, raw: str, gen: int) -> HttpResponse:
+    secret: str = application.config.secret_key
+    if len(name) == 0 or len(name) > 120 or len(raw) == 0:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    if len(raw) > _UPLOAD_STREAM_MAX:
+        return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
+    try:
+        key: str = nyx.storage.store_limited(_STORAGE_ROOT, name, raw, _UPLOAD_STREAM_MAX, "application/octet-stream")
+    except StorageError:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    stmt: Statement = application.db.prepare("INSERT INTO ui_files (owner, name, stored, size) VALUES (?, ?, ?, ?)")
+    stmt.bind_str(0, owner)
+    stmt.bind_str(1, name)
+    stmt.bind_str(2, key)
+    stmt.bind_int(3, len(raw))
+    stmt.execute()
+    return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
+
+def _upload_stream(application: Application, ctx: Context) -> HttpResponse:
+    secret: str = application.config.secret_key
+    owner: str = _owner()
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", 0, "", "", "oturum yok"))
+    if len(ctx.request.body) > _UPLOAD_STREAM_MAX:
+        return _json(413, _envelope_files(secret, owner, 0, "", _files_json(application.db, owner), "dosya buyuk"))
+    name_raw: str = _header_val(ctx, "X-Nyx-File-Name")
+    name: str = nox.strings.replace(name_raw, "%20", " ")
+    gen_s: str = _header_val(ctx, "X-Nyx-Generation")
+    gen: int = _parse_int(gen_s)
+    if gen < 0:
+        gen = 0
+    return _store_owned(application, owner, name, ctx.request.body, gen)
+
+def _download(application: Application, ctx: Context) -> HttpResponse:
+    secret: str = application.config.secret_key
+    owner: str = _owner()
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", 0, "", "", "oturum yok"))
+    q: dict[str, str] = nyx.params.query(ctx.request.target)
+    id_s: str = nyx.params.get(q, "id", "")
+    id: int = _parse_int(id_s)
+    if id <= 0:
+        return _json(400, _envelope_files(secret, owner, 0, "", "", "dosya gecersiz"))
+    stmt: Statement = application.db.prepare("SELECT owner, name, stored FROM ui_files WHERE id = ?")
+    stmt.bind_int(0, id)
+    rows: list[Row] = stmt.query()
+    if len(rows) == 0:
+        return _json(404, _envelope_files(secret, owner, 0, "", "", "dosya yok"))
+    if rows[0].get_str(0) != owner:
+        return _json(403, _envelope_files(secret, owner, 0, "", "", "yetkisiz"))
+    try:
+        body: str = nyx.storage.read(_STORAGE_ROOT, rows[0].get_str(2))
+    except StorageError:
+        return _json(404, _envelope_files(secret, owner, 0, "", "", "dosya yok"))
+    headers: dict[str, str] = {}
+    headers["Content-Type"] = "application/octet-stream"
+    headers["Content-Disposition"] = "attachment; filename=\"" + rows[0].get_str(1) + "\""
+    return HttpResponse(200, body, headers)
+
 def install(application: Application) -> None:
     _seed(application.db)
+    _bind_registry()
     if not nox.fs.exists(_STORAGE_ROOT):
         nox.fs.create_dir_all(_STORAGE_ROOT)
     application.router.get("/ui/session", _session_route(application))
     application.router.post("/ui/rpc", _rpc_route(application))
     application.router.post("/ui/upload", _upload_route(application))
+    application.router.post("/ui/upload/stream", _upload_stream_route(application))
+    application.router.get("/ui/download", _download_route(application))
     application.router.get("/ui/notes.html", _serve_file)
     application.router.get("/ui/notes.wasm", _serve_file)
     application.router.get("/ui/board.html", _serve_file)
@@ -427,6 +543,13 @@ def install(application: Application) -> None:
     application.router.get("/ui/studio.html", _serve_file)
     application.router.get("/ui/studio.wasm", _serve_file)
     application.router.get("/ui/assets/mark.svg", _serve_file)
+    application.router.get("/ui/runtime/session.js", _serve_file)
+    application.router.get("/ui/runtime/mount.js", _serve_file)
+    application.router.get("/ui/runtime/protocol.js", _serve_file)
+    application.router.get("/ui/runtime/reconciler.js", _serve_file)
+    application.router.get("/ui/runtime/host.js", _serve_file)
+    application.router.get("/ui/runtime/ui-worker.js", _serve_file)
+    application.router.get("/ui/runtime/thread-host.js", _serve_file)
     application.router.get("/ui/spike/session.js", _serve_file)
     application.router.get("/ui/spike/mount.js", _serve_file)
     application.router.get("/ui/spike/host.js", _serve_file)
@@ -455,4 +578,14 @@ def _upload_route(application: Application) -> (Context) -> HttpResponse:
             return _upload(application, v, gen)
         except JsonError:
             return _json(400, _envelope_files(secret, _owner(), 0, "", "", "json degil"))
+    return handler
+
+def _upload_stream_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _upload_stream(application, ctx)
+    return handler
+
+def _download_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _download(application, ctx)
     return handler

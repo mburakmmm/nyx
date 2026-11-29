@@ -1,7 +1,5 @@
-// Wasm bu işçidedir. DOM burada yoktur.
-// Ana iş parçacığı çerçeveyi alır, olayı yollar. Bekleme eşzamanlı değildir.
-
-import { UiDriver } from "./session.js";
+// Spike uyumluluk: asıl işçi /ui/runtime/ui-worker.js
+import { UiDriver } from "/ui/runtime/session.js";
 
 let post = () => {};
 let driver = null;

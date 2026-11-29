@@ -1,0 +1,73 @@
+# Wasm öncesi anlamlı HTML kabuğu. Tam hydration SSR değildir;
+# SEO / ilk boya için meta + iskelet üretir.
+
+import nox.fs
+import nox.strings
+
+def escape_attr(value: str) -> str:
+    out: str = ""
+    i: int = 0
+    while i < len(value):
+        ch: str = value[i]
+        if ch == "&":
+            out = out + "&amp;"
+        elif ch == "\"":
+            out = out + "&quot;"
+        elif ch == "<":
+            out = out + "&lt;"
+        else:
+            out = out + ch
+        i = i + 1
+    return out
+
+def escape_text(value: str) -> str:
+    out: str = ""
+    i: int = 0
+    while i < len(value):
+        ch: str = value[i]
+        if ch == "&":
+            out = out + "&amp;"
+        elif ch == "<":
+            out = out + "&lt;"
+        elif ch == ">":
+            out = out + "&gt;"
+        else:
+            out = out + ch
+        i = i + 1
+    return out
+
+def shell(
+    title: str,
+    description: str,
+    wasm_path: str,
+    session_module: str,
+    body_mark: str
+) -> str:
+    t: str = escape_text(title)
+    d: str = escape_attr(description)
+    wasm: str = escape_attr(wasm_path)
+    mod: str = escape_attr(session_module)
+    mark: str = escape_text(body_mark)
+    out: str = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n"
+    out = out + "  <meta charset=\"utf-8\">\n"
+    out = out + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    out = out + "  <title>" + t + "</title>\n"
+    out = out + "  <meta name=\"description\" content=\"" + d + "\">\n"
+    out = out + "  <meta property=\"og:title\" content=\"" + escape_attr(title) + "\">\n"
+    out = out + "  <meta property=\"og:description\" content=\"" + d + "\">\n"
+    out = out + "  <link rel=\"stylesheet\" href=\"/ui/styles/base.css\">\n"
+    out = out + "</head>\n<body>\n"
+    out = out + "  <noscript><p>" + mark + " — JavaScript gerekir.</p></noscript>\n"
+    out = out + "  <div id=\"app\" data-nyx-ssr=\"1\"><p class=\"nyx-muted\">" + mark + "</p></div>\n"
+    out = out + "  <script type=\"module\">\n"
+    out = out + "    import { UiSession } from \"" + mod + "\";\n"
+    out = out + "    const root = document.getElementById(\"app\");\n"
+    out = out + "    const session = new UiSession(root, (err) => { root.textContent = String(err); }, location.origin);\n"
+    out = out + "    session.start(\"" + wasm + "\");\n"
+    out = out + "  </script>\n"
+    out = out + "</body>\n</html>\n"
+    return out
+
+def write_page(path: str, title: str, description: str, wasm_path: str) -> None:
+    html: str = shell(title, description, wasm_path, "/ui/runtime/session.js", title)
+    nox.fs.write_string(path, html)

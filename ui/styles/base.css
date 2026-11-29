@@ -88,6 +88,38 @@
   --nyx-surface: #1a1a1a;
 }
 
+:root[data-nyx-tone="sand"] {
+  --nyx-bg: #f0ebe3;
+  --nyx-fg: #2a241c;
+  --nyx-muted: #6e6458;
+  --nyx-accent: #9a6b3f;
+  --nyx-surface: #faf7f2;
+}
+
+:root[data-nyx-theme="dark"][data-nyx-tone="sand"] {
+  --nyx-bg: #16130f;
+  --nyx-fg: #f0ebe3;
+  --nyx-muted: #a89a88;
+  --nyx-accent: #c9956a;
+  --nyx-surface: #221e18;
+}
+
+:root[data-nyx-tone="rose"] {
+  --nyx-bg: #f3e8ea;
+  --nyx-fg: #2a151a;
+  --nyx-muted: #7a5560;
+  --nyx-accent: #a84562;
+  --nyx-surface: #faf4f6;
+}
+
+:root[data-nyx-theme="dark"][data-nyx-tone="rose"] {
+  --nyx-bg: #160f12;
+  --nyx-fg: #f3e8ea;
+  --nyx-muted: #b8929c;
+  --nyx-accent: #d97894;
+  --nyx-surface: #22161a;
+}
+
 :root[data-nyx-density="compact"] {
   --nyx-space: 0.65rem;
 }

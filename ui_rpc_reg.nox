@@ -1,0 +1,103 @@
+# Genel amaçlı UI RPC kayıt defteri.
+# Op adı → handler; mutate bayrağı istemci iptal politikasıyla hizalanır.
+# Middleware: before (kısa kesebilir) / after (yanıtı sarar).
+
+from nox.http import HttpResponse
+from nox.json import JsonValue
+from nyx.app import Application
+
+class Registry:
+    def __init__(
+        self: Registry,
+        ops: list[str],
+        mutate: list[int],
+        handlers: list[(Application, JsonValue, int) -> HttpResponse],
+        before: list[(Application, JsonValue, str, int) -> HttpResponse | None],
+        after: list[(Application, JsonValue, str, int, HttpResponse) -> HttpResponse]
+    ) -> None:
+        self.ops = ops
+        self.mutate = mutate
+        self.handlers = handlers
+        self.before = before
+        self.after = after
+
+def create() -> Registry:
+    empty_ops: list[str] = []
+    empty_mut: list[int] = []
+    empty_h: list[(Application, JsonValue, int) -> HttpResponse] = []
+    empty_b: list[(Application, JsonValue, str, int) -> HttpResponse | None] = []
+    empty_a: list[(Application, JsonValue, str, int, HttpResponse) -> HttpResponse] = []
+    return Registry(empty_ops, empty_mut, empty_h, empty_b, empty_a)
+
+def register(
+    reg: Registry,
+    op: str,
+    is_mutate: int,
+    handler: (Application, JsonValue, int) -> HttpResponse
+) -> None:
+    if len(op) == 0:
+        return
+    i: int = 0
+    while i < len(reg.ops):
+        if reg.ops[i] == op:
+            reg.mutate[i] = is_mutate
+            reg.handlers[i] = handler
+            return
+        i = i + 1
+    reg.ops.append(op)
+    reg.mutate.append(is_mutate)
+    reg.handlers.append(handler)
+
+def use_before(reg: Registry, mw: (Application, JsonValue, str, int) -> HttpResponse | None) -> None:
+    reg.before.append(mw)
+
+def use_after(reg: Registry, mw: (Application, JsonValue, str, int, HttpResponse) -> HttpResponse) -> None:
+    reg.after.append(mw)
+
+def is_mutate(reg: Registry, op: str) -> int:
+    i: int = 0
+    while i < len(reg.ops):
+        if reg.ops[i] == op:
+            return reg.mutate[i]
+        i = i + 1
+    return 1
+
+def has(reg: Registry, op: str) -> bool:
+    i: int = 0
+    while i < len(reg.ops):
+        if reg.ops[i] == op:
+            return True
+        i = i + 1
+    return False
+
+def ops_json(reg: Registry) -> str:
+    out: str = "["
+    i: int = 0
+    while i < len(reg.ops):
+        if i > 0:
+            out = out + ","
+        kind: str = "read"
+        if reg.mutate[i] != 0:
+            kind = "mutate"
+        out = out + "{\"op\":\"" + reg.ops[i] + "\",\"kind\":\"" + kind + "\"}"
+        i = i + 1
+    return out + "]"
+
+def dispatch(reg: Registry, application: Application, v: JsonValue, op: str, gen: int) -> HttpResponse | None:
+    i: int = 0
+    while i < len(reg.ops):
+        if reg.ops[i] == op:
+            bi: int = 0
+            while bi < len(reg.before):
+                early: HttpResponse | None = reg.before[bi](application, v, op, gen)
+                if early != None:
+                    return early
+                bi = bi + 1
+            resp: HttpResponse = reg.handlers[i](application, v, gen)
+            ai: int = 0
+            while ai < len(reg.after):
+                resp = reg.after[ai](application, v, op, gen, resp)
+                ai = ai + 1
+            return resp
+        i = i + 1
+    return None

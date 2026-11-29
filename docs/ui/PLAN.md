@@ -476,3 +476,83 @@ Kapı: API/GAPS/quickstart; studio ölçü; sürüm etiketi + kayıt. Kapı geç
 ### Bilinçli dışarı (28–35)
 
 Skia; virtualized canvas list; serbest CSS; HTML şablon; Flutter Material parity.
+
+## Olgunluk (Faz 36–45)
+
+Analiz kapısı: bileşen şişirmek yerine runtime, RPC, cancel, DX, ölçüm, tema derinliği, upload, SSR iskeleti, a11y kanıtı, stable API. Skia ve serbest CSS dışarı.
+
+### Faz 36 — Runtime modülerleştirme
+
+Kapı: köprü `ui/runtime/` altında; spike uyumluluk shim; `/ui/runtime/*` servis. Kapı geçti.
+
+- [x] `ui/runtime/{protocol,reconciler,session,host,ui-worker,thread-host}.js`
+- [x] `examples/ui-spike/*` re-export
+- [x] `ui_rpc` `/ui/runtime/*` (+ `/ui/spike/*` alias)
+
+### Faz 37 — Genel RPC registry + middleware
+
+Kapı: op kaydı + before/after; örnek CRUD kayıt üzerinden. Kapı geçti.
+
+- [x] `ui_rpc_reg.nox` Registry
+- [x] mutate/read türü
+- [x] `ui_rpc` dispatch registry’den
+
+### Faz 38 — Mutation vs read cancel
+
+Kapı: olay kuyruğu mutation’ı iptal etmez; read iptal edilebilir. Kapı geçti.
+
+- [x] host cancel politikası
+- [x] doküman + test notu
+
+### Faz 39 — `nyx ui build` / `nyx ui dev`
+
+Kapı: tek sayfa wasm derleme + mtime izleme. Kapı geçti.
+
+- [x] CLI `ui build` / `ui dev`
+- [x] REBUILD.md güncelle
+
+### Faz 40 — Performans benchmark
+
+Kapı: patchTree / protokol ölçümü + RESULTS notu. Kapı geçti.
+
+- [x] `benchmarks/ui/` koşusu
+- [x] docs/ui veya benchmarks sonuç
+
+### Faz 41 — Gelişmiş tema token’ları
+
+Kapı: radius/font/motion + özel ton genişlemesi; a11y bozulmaz. Kapı geçti.
+
+- [x] `theme` / CSS değişkenleri
+- [x] Atölye veya API notu
+
+### Faz 42 — Streaming upload
+
+Kapı: stream upload + indirme; 64 KiB tek parça sınırı kalkar. Kapı geçti.
+
+- [x] stream API + host
+- [x] indirme rotası
+
+### Faz 43 — SSR iskeleti
+
+Kapı: wasm öncesi anlamlı kabuk HTML + meta yardımcıları. Kapı geçti.
+
+- [x] `ui_ssr.nox` / şablon
+- [x] SEO notu (panel şart değil)
+
+### Faz 44 — Safari / mobil / a11y
+
+Kapı: kontrol listesi + bilinen sapmalar. Kapı geçti.
+
+- [x] `docs/ui/A11Y.md`
+- [x] GAPS güncelle
+
+### Faz 45 — Stable API + yayın
+
+Kapı: API/RELEASE/VERSION; etiket + kayıt. Kapı geçti.
+
+- [x] stable yüzey notu
+- [x] `0.30.22` + publish
+
+### Bilinçli dışarı (36–45)
+
+Skia; canvas virtualizer; serbest CSS; hot reload (yalnız hot-ish); tam SSR hydration parity.

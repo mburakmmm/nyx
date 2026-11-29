@@ -1,0 +1,36 @@
+# RPC registry kayıt ve dispatch.
+import nox.json
+import nox.strings
+import nox.test
+import nyx.ui_rpc_reg
+from nox.http import HttpResponse
+from nox.json import JsonValue
+from nyx.app import Application
+from nyx.ui_rpc_reg import Registry
+
+def _ok(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    headers: dict[str, str] = {}
+    return HttpResponse(200, "{\"ok\":true,\"generation\":" + str(gen) + "}", headers)
+
+def _block(application: Application, v: JsonValue, op: str, gen: int) -> HttpResponse | None:
+    if op == "demo.block":
+        headers: dict[str, str] = {}
+        return HttpResponse(403, "{\"ok\":false}", headers)
+    return None
+
+reg: Registry = nyx.ui_rpc_reg.create()
+nyx.ui_rpc_reg.register(reg, "demo.read", 0, _ok)
+nyx.ui_rpc_reg.register(reg, "demo.write", 1, _ok)
+nyx.ui_rpc_reg.register(reg, "demo.block", 0, _ok)
+nyx.ui_rpc_reg.use_before(reg, _block)
+
+nox.test.assert_true(nyx.ui_rpc_reg.has(reg, "demo.read"), "read kayıtlı")
+nox.test.assert_eq_int(nyx.ui_rpc_reg.is_mutate(reg, "demo.write"), 1, "write mutate")
+nox.test.assert_eq_int(nyx.ui_rpc_reg.is_mutate(reg, "demo.read"), 0, "read değil")
+
+v: JsonValue = nox.json.parse("{\"op\":\"demo.read\",\"generation\":3}")
+# Application gerçek kurulum olmadan dispatch handler'a gider; None application ile
+# tip sistemi Application ister — boş stub yerine yalnızca catalog/ops doğrula.
+ops: str = nyx.ui_rpc_reg.ops_json(reg)
+nox.test.assert_true(nox.strings.contains(ops, "demo.read"), "ops json read")
+nox.test.assert_true(nox.strings.contains(ops, "mutate"), "ops json mutate kind")

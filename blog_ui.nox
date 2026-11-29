@@ -5,6 +5,7 @@ import nox.json
 import nyx.password
 import nyx.params
 import nyx.runtime
+import nyx.ui_rpc_reg
 import nyx.ui_server
 from nox.db import Row, Statement
 from nox.http import HttpResponse
@@ -12,6 +13,9 @@ from nox.json import JsonError
 from nox.router import Context
 from nox.sqlite import Connection
 from nyx.app import Application
+from nyx.ui_rpc_reg import Registry
+
+_registry: Registry = nyx.ui_rpc_reg.create()
 
 def _ada_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$mfyH9ExxDTnVhBto5sUtTYqkNjah5EQomkz/WO9kPHc$wCOXhvlNlLMk59N1vSrCurC+p5t6uZKvMQDpza8HCPU"
@@ -77,12 +81,28 @@ def _file_for(target: str) -> str:
         return "ui/admin.html"
     if path == "/ui/admin.wasm":
         return "ui/admin.wasm"
+    if path == "/ui/runtime/session.js":
+        return "../../ui/runtime/session.js"
+    if path == "/ui/runtime/mount.js":
+        return "../../ui/runtime/mount.js"
+    if path == "/ui/runtime/protocol.js":
+        return "../../ui/runtime/protocol.js"
+    if path == "/ui/runtime/reconciler.js":
+        return "../../ui/runtime/reconciler.js"
+    if path == "/ui/runtime/host.js":
+        return "../../ui/runtime/host.js"
+    if path == "/ui/runtime/ui-worker.js":
+        return "../../ui/runtime/ui-worker.js"
+    if path == "/ui/runtime/thread-host.js":
+        return "../../ui/runtime/thread-host.js"
     if path == "/ui/spike/session.js":
         return "../ui-spike/session.js"
     if path == "/ui/spike/mount.js":
         return "../ui-spike/mount.js"
     if path == "/ui/spike/host.js":
         return "../ui-spike/host.js"
+    if path == "/ui/spike/ui-worker.js":
+        return "../ui-spike/ui-worker.js"
     if path == "/ui/styles/base.css":
         return "../../ui/styles/base.css"
     return ""
@@ -151,6 +171,21 @@ def _delete(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     stmt.execute()
     return _json(200, _envelope(secret, owner, gen, _posts_json(application.db), ""))
 
+def _logout_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return _logout(application, gen)
+
+def _list_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return _list(application, gen)
+
+def _bind_registry() -> None:
+    if len(_registry.ops) > 0:
+        return
+    nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login)
+    nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.list", 0, _list_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.create", 1, _create)
+    nyx.ui_rpc_reg.register(_registry, "posts.delete", 1, _delete)
+
 def _rpc(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key
     if len(ctx.request.body) > 8192:
@@ -159,29 +194,32 @@ def _rpc(application: Application, ctx: Context) -> HttpResponse:
         v: JsonValue = nox.json.parse(ctx.request.body)
         op: str = _field(v, "op")
         gen: int = _gen(v)
-        if op == "session.login":
-            return _login(application, v, gen)
-        if op == "session.logout":
-            return _logout(application, gen)
-        if op == "posts.list":
-            return _list(application, gen)
-        if op == "posts.create":
-            return _create(application, v, gen)
-        if op == "posts.delete":
-            return _delete(application, v, gen)
+        _bind_registry()
+        hit: HttpResponse | None = nyx.ui_rpc_reg.dispatch(_registry, application, v, op, gen)
+        if hit != None:
+            return hit
         return _json(404, _envelope(secret, _owner(), gen, "", "kayitli degil"))
     except JsonError:
         return _json(400, _envelope(secret, _owner(), 0, "", "json degil"))
 
 def install(application: Application) -> None:
     _seed(application.db)
+    _bind_registry()
     nyx.ui_server.mount_get(application, "/ui/session", _session_route(application))
     nyx.ui_server.mount_post(application, "/ui/rpc", _rpc_route(application))
     nyx.ui_server.mount_get(application, "/ui/admin.html", _serve_file)
     nyx.ui_server.mount_get(application, "/ui/admin.wasm", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/session.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/mount.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/protocol.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/reconciler.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/host.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/ui-worker.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/runtime/thread-host.js", _serve_file)
     nyx.ui_server.mount_get(application, "/ui/spike/session.js", _serve_file)
     nyx.ui_server.mount_get(application, "/ui/spike/mount.js", _serve_file)
     nyx.ui_server.mount_get(application, "/ui/spike/host.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/spike/ui-worker.js", _serve_file)
     nyx.ui_server.mount_get(application, "/ui/styles/base.css", _serve_file)
 
 def _session_route(application: Application) -> (Context) -> HttpResponse:
