@@ -1,0 +1,61 @@
+import nox.strings
+import nox.test
+import nyx.ui
+import nyx.ui_kit
+import nyx.ui_session
+from nyx.ui import Node, UiError
+
+page: Node = nyx.ui.root()
+nyx.ui.skip_link(page, "İçeriğe geç", "body", "skip")
+nyx.ui.button_intent(page, "Sil", "del", "danger", "bd")
+nyx.ui.toggle(page, "Bildirim", 1, "tog", "tog")
+grp: Node = nyx.ui.radio_group(page, "rg")
+nyx.ui.radio(grp, "A", "a", 1, "pick", "ra")
+nyx.ui.radio(grp, "B", "b", 0, "pick", "rb")
+sc: Node = nyx.ui.search_choice(page, "tr", "tü", "lang", "sc")
+nyx.ui.option(sc, "Türkçe", "tr", "tr")
+nyx.ui.option(sc, "English", "en", "en")
+nyx.ui.date_field(page, "2026-11-29", "day", "day")
+st: Node = nyx.ui.stack(page, "st")
+nyx.ui.layer(st, "base", "base")
+nyx.ui.layer(st, "top", "top")
+sb: Node = nyx.ui.scroll_box(page, "sb")
+nyx.ui.copy(sb, "kaydır", "caption", "sbt")
+menu: Node = nyx.ui.menu(page, 1, "menu_close", "menu")
+nyx.ui.menu_item(menu, "Bir", "m1", "m1")
+pop: Node = nyx.ui.popover(page, 0, "pop_close", "pop")
+nyx.ui.copy(pop, "ipucu", "body", "pt")
+nyx.ui.tooltip(page, "ipucu metni", "tip")
+pl: Node = nyx.ui.paged_list(page, 1, 10, 25, "pl")
+nyx.ui.list_tile(pl, "Öğe 1", "o1", "o1")
+nyx.ui.page_controls(page, 1, 10, 25, "prev", "next", "pc")
+nyx.ui_kit.form_card(page, "Form", "fc")
+nyx.ui_kit.confirm_card(page, "Sil?", "Emin misin", "no", "yes", "cc")
+
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(nox.strings.contains(wire, "skip"), "skip")
+nox.test.assert_true(nox.strings.contains(wire, "N root/bd button bd root del 2"), "danger btn")
+nox.test.assert_true(nox.strings.contains(wire, "toggle"), "toggle")
+nox.test.assert_true(nox.strings.contains(wire, "radios"), "radios")
+nox.test.assert_true(nox.strings.contains(wire, "search"), "search")
+nox.test.assert_true(nox.strings.contains(wire, "date"), "date")
+nox.test.assert_true(nox.strings.contains(wire, "stack"), "stack")
+nox.test.assert_true(nox.strings.contains(wire, "scroll"), "scroll")
+nox.test.assert_true(nox.strings.contains(wire, "menu"), "menu")
+nox.test.assert_true(nox.strings.contains(wire, "popover"), "popover")
+nox.test.assert_true(nox.strings.contains(wire, "tooltip"), "tooltip")
+nox.test.assert_true(nox.strings.contains(wire, "pager"), "pager")
+nox.test.assert_true(nox.strings.contains(wire, "page_bar"), "page_bar")
+
+ev: nyx.ui_session.Event = nyx.ui_session.parse_event("breakpoint phone")
+nox.test.assert_eq_str(ev.kind, "breakpoint", "bp kind")
+nox.test.assert_eq_str(ev.name, "phone", "bp name")
+
+bad: bool = False
+try:
+    nyx.ui.button_intent(page, "x", "e", "neon", "z")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "intent reject")
+
+print("catalog_test ok")

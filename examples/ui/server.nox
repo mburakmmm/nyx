@@ -30,5 +30,6 @@ application: Application = nyx.app.boot(cfg, setup)
 def handle(req: HttpRequest) -> HttpResponse:
     return nyx.app.dispatch(application, req)
 
-print("ui notes http://127.0.0.1:8766/ui/notes.html")
+print("ui studio http://127.0.0.1:8766/ui/studio.html")
+print("ui notes  http://127.0.0.1:8766/ui/notes.html")
 nox.http.serve(8766, handle)

@@ -135,10 +135,75 @@ function elementFor(node) {
   if (node.kind === "button") {
     const button = document.createElement("button");
     button.type = "button";
+    const intents = ["primary", "ghost", "danger", "success"];
+    button.dataset.nyxIntent = intents[node.level] || "primary";
     return button;
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel" || node.kind === "scaffold" || node.kind === "drawer" || node.kind === "list" || node.kind === "card" || node.kind === "spacer") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel" || node.kind === "scaffold" || node.kind === "drawer" || node.kind === "list" || node.kind === "card" || node.kind === "spacer" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "pager" || node.kind === "page_bar" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover") {
     return document.createElement("div");
+  }
+  if (node.kind === "toggle") {
+    const label = document.createElement("label");
+    label.className = "nyx-toggle";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.role = "switch";
+    const cap = document.createElement("span");
+    label.append(input, cap);
+    return label;
+  }
+  if (node.kind === "radio") {
+    const label = document.createElement("label");
+    label.className = "nyx-radio";
+    const input = document.createElement("input");
+    input.type = "radio";
+    const cap = document.createElement("span");
+    label.append(input, cap);
+    return label;
+  }
+  if (node.kind === "search") {
+    const wrap = document.createElement("div");
+    wrap.className = "nyx-search";
+    const filter = document.createElement("input");
+    filter.type = "search";
+    filter.className = "nyx-input";
+    filter.setAttribute("data-nyx-search", "1");
+    const select = document.createElement("select");
+    select.className = "nyx-select";
+    wrap.append(filter, select);
+    return wrap;
+  }
+  if (node.kind === "date") {
+    const input = document.createElement("input");
+    input.type = "date";
+    return input;
+  }
+  if (node.kind === "menu_item") {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    return item;
+  }
+  if (node.kind === "tooltip") {
+    const tip = document.createElement("span");
+    tip.setAttribute("role", "tooltip");
+    return tip;
+  }
+  if (node.kind === "skip") {
+    const a = document.createElement("button");
+    a.type = "button";
+    a.className = "nyx-skip";
+    return a;
+  }
+  if (node.kind === "breadcrumb") {
+    const nav = document.createElement("nav");
+    nav.setAttribute("aria-label", "breadcrumb");
+    return nav;
+  }
+  if (node.kind === "crumb") {
+    const crumb = document.createElement("button");
+    crumb.type = "button";
+    return crumb;
   }
   if (node.kind === "app_bar") {
     const bar = document.createElement("header");
@@ -209,8 +274,8 @@ function elementFor(node) {
     dialog.setAttribute("aria-modal", "true");
     return dialog;
   }
-  if (node.kind === "text" || node.kind === "label" || node.kind === "error" || node.kind === "notice" || node.kind === "toast" || node.kind === "badge" || node.kind === "empty") {
-    const el = node.kind === "text" || node.kind === "badge" ? document.createElement("span") : document.createElement(node.kind === "label" ? "label" : "p");
+  if (node.kind === "text" || node.kind === "copy" || node.kind === "label" || node.kind === "error" || node.kind === "notice" || node.kind === "toast" || node.kind === "badge" || node.kind === "empty") {
+    const el = node.kind === "text" || node.kind === "copy" || node.kind === "badge" ? document.createElement("span") : document.createElement(node.kind === "label" ? "label" : "p");
     if (node.kind === "error" || node.kind === "toast") el.setAttribute("role", node.level >= 2 ? "alert" : "status");
     if (node.kind === "notice" || node.kind === "toast") {
       const alert = node.level >= 2;
@@ -218,6 +283,10 @@ function elementFor(node) {
       el.dataset.nyxLevel = String(node.level);
     }
     if (node.kind === "empty") el.setAttribute("role", "status");
+    if (node.kind === "copy") {
+      const roles = ["body", "muted", "caption", "emphasis"];
+      el.dataset.nyxRole = roles[node.level] || "body";
+    }
     return el;
   }
   if (node.kind === "chip") {
@@ -361,17 +430,52 @@ function writeValue(el, text) {
   }
 }
 
+function applyLayoutSpec(el, node) {
+  const kinds = { box: 1, row: 1, column: 1, card: 1, split: 1, nav_rail: 1, bottom_bar: 1, stack: 1, scroll: 1, layer: 1 };
+  if (!kinds[node.kind]) return false;
+  if (!(node.text && node.text.startsWith("L:"))) {
+    ["Pad", "Gap", "Align", "Justify", "Grow", "Surface", "Wrap", "Width", "Maxw", "Scroll"].forEach((k) => {
+      el.removeAttribute("data-nyx-" + k.toLowerCase());
+    });
+    return true;
+  }
+  let parts = node.text.slice(2).split(",");
+  if (parts.length === 6) parts = parts.concat(["nowrap", "fill", "none", "0"]);
+  if (parts.length !== 10) return true;
+  el.dataset.nyxPad = parts[0];
+  el.dataset.nyxGap = parts[1];
+  el.dataset.nyxAlign = parts[2];
+  el.dataset.nyxJustify = parts[3];
+  el.dataset.nyxGrow = parts[4];
+  el.dataset.nyxSurface = parts[5];
+  el.dataset.nyxWrap = parts[6];
+  el.dataset.nyxWidth = parts[7];
+  el.dataset.nyxMaxw = parts[8];
+  el.dataset.nyxScroll = parts[9];
+  if (node.kind === "layer") {
+    const slots = ["base", "top", "center", "bottom"];
+    el.dataset.nyxSlot = slots[node.level] || "base";
+  }
+  return true;
+}
+
 function syncElement(el, node) {
   el.className = "nyx-" + node.kind;
   el.setAttribute("data-nyx-id", node.id);
   el.dataset.nyxKind = node.kind;
-  const eventTarget = node.kind === "check" ? el.querySelector("input") : (node.kind === "th" || (node.kind === "td" && node.event.length > 0)) ? el.querySelector("button") : el;
-  if (node.kind !== "option" && node.kind !== "label" && node.kind !== "error" && node.kind !== "image" && node.event.length > 0) {
+  const eventTarget = (node.kind === "check" || node.kind === "toggle" || node.kind === "radio") ? el.querySelector("input") : (node.kind === "search") ? el.querySelector("select") : (node.kind === "th" || (node.kind === "td" && node.event.length > 0) || node.kind === "page_bar") ? (el.querySelector("button") || el) : el;
+  if (node.kind === "page_bar") {
+    /* children buttons carry events */
+  } else if (node.kind !== "option" && node.kind !== "label" && node.kind !== "error" && node.kind !== "image" && node.kind !== "tooltip" && node.event.length > 0) {
     eventTarget.setAttribute("data-nyx-event", node.event);
   } else if (eventTarget !== el) {
     eventTarget.removeAttribute("data-nyx-event");
   } else {
     el.removeAttribute("data-nyx-event");
+  }
+  if (node.kind === "button") {
+    const intents = ["primary", "ghost", "danger", "success"];
+    el.dataset.nyxIntent = intents[node.level] || "primary";
   }
   if (node.kind === "file") {
     return;
@@ -389,6 +493,28 @@ function syncElement(el, node) {
   }
   if (node.kind === "chip") {
     if (el.textContent !== node.text) el.textContent = node.text;
+    el.setAttribute("aria-pressed", node.level === 1 ? "true" : "false");
+    el.dataset.nyxSelected = node.level === 1 ? "1" : "0";
+    return;
+  }
+  if (node.kind === "copy") {
+    const roles = ["body", "muted", "caption", "emphasis"];
+    el.dataset.nyxRole = roles[node.level] || "body";
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "crumb") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (applyLayoutSpec(el, node)) {
+    if (node.kind === "nav_rail") el.setAttribute("role", "navigation");
+    if (node.kind === "bottom_bar") el.setAttribute("role", "navigation");
+    if (node.kind === "split") el.setAttribute("role", "group");
+    return;
+  }
+  if (node.kind === "breadcrumb") {
+    el.setAttribute("role", "navigation");
     return;
   }
   if (node.kind === "skeleton") {
@@ -414,11 +540,90 @@ function syncElement(el, node) {
     if (el.textContent !== node.text) el.textContent = node.text;
     return;
   }
-  if (node.kind === "check") {
+  if (node.kind === "check" || node.kind === "toggle") {
     const input = el.querySelector("input");
     const caption = el.querySelector("span");
     input.checked = node.level === 1;
+    if (node.kind === "toggle") input.setAttribute("role", "switch");
     if (caption.textContent !== node.text) caption.textContent = node.text;
+    return;
+  }
+  if (node.kind === "radio") {
+    const input = el.querySelector("input");
+    const caption = el.querySelector("span");
+    const cut = node.text.indexOf("|");
+    const value = cut >= 0 ? node.text.slice(0, cut) : node.text;
+    const label = cut >= 0 ? node.text.slice(cut + 1) : node.text;
+    input.value = value;
+    input.name = node.event;
+    input.checked = node.level === 1;
+    if (caption.textContent !== label) caption.textContent = label;
+    return;
+  }
+  if (node.kind === "search") {
+    const filter = el.querySelector("input[data-nyx-search]");
+    const select = el.querySelector("select");
+    const parts = node.text.split("\n");
+    const query = parts[0] || "";
+    const value = parts[1] || "";
+    if (filter && filter.value !== query) filter.value = query;
+    if (select) {
+      select.setAttribute("data-nyx-event", node.event);
+      if (filter) filter.setAttribute("data-nyx-event", node.event + "_q");
+      select.value = value;
+      const opts = [...select.options];
+      let i = 0;
+      while (i < opts.length) {
+        const opt = opts[i];
+        const hay = (opt.textContent || "").toLowerCase();
+        opt.hidden = query.length > 0 && hay.indexOf(query.toLowerCase()) < 0;
+        i += 1;
+      }
+    }
+    return;
+  }
+  if (node.kind === "date") {
+    writeValue(el, node.text);
+    return;
+  }
+  if (node.kind === "menu" || node.kind === "popover") {
+    const open = node.level === 1;
+    el.dataset.nyxOpen = open ? "1" : "0";
+    if (open) el.removeAttribute("hidden");
+    else el.setAttribute("hidden", "");
+    if (node.kind === "menu") el.setAttribute("role", "menu");
+    return;
+  }
+  if (node.kind === "menu_item") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "tooltip") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "pager") {
+    el.setAttribute("role", "list");
+    el.dataset.nyxPager = node.text;
+    return;
+  }
+  if (node.kind === "page_bar") {
+    el.dataset.nyxPager = node.text;
+    const bits = node.text.split(",");
+    const page = parseInt(bits[0] || "1", 10);
+    const size = parseInt(bits[1] || "10", 10);
+    const total = parseInt(bits[2] || "0", 10);
+    const pages = Math.max(1, Math.ceil(total / Math.max(size, 1)));
+    el.setAttribute("aria-label", "sayfa " + String(page) + " / " + String(pages));
+    return;
+  }
+  if (node.kind === "skip") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    el.dataset.nyxTarget = node.event;
+    return;
+  }
+  if (node.kind === "radios") {
+    el.setAttribute("role", "radiogroup");
     return;
   }
   if (node.kind === "th") {
@@ -529,7 +734,7 @@ function syncElement(el, node) {
     else el.setAttribute("hidden", "");
     el.dataset.nyxFocus = open && !was ? "open" : !open && was ? "close" : "";
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list" || node.kind === "wizard" || node.kind === "spark" || node.kind === "series") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list" || node.kind === "wizard" || node.kind === "spark" || node.kind === "series" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "breadcrumb" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover" || node.kind === "pager" || node.kind === "page_bar") {
     return;
   }
   if (el.textContent !== node.text) el.textContent = node.text;
@@ -731,6 +936,7 @@ export function patchTree(parent, text, live) {
     else if (kind === "step") host = owner.querySelector(".nyx-step-body") || owner;
     else if (kind === "spark") host = owner.querySelector(".nyx-spark-data") || owner;
     else if (kind === "series") host = owner.querySelector(".nyx-series-body") || owner;
+    else if (kind === "search") host = owner.querySelector("select") || owner;
     placeChildren(host, desired);
   }
   linkControls(parent, nodes, byId);

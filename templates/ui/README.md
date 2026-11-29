@@ -12,7 +12,7 @@ Do not author HTML, CSS, or JS for the first page; `index.html` is the fixed bri
 
 ## Own app outside this tree
 
-1. Pin Nyx ≥ `v0.30.20` in `nox.json`.
+1. Pin Nyx ≥ `v0.30.21` in `nox.json`.
 2. Keep a checkout (or package cache copy) of Nyx so `ui/styles` and `examples/ui-spike` are reachable by the static server, **or** serve UI through `examples/ui/server.nox` patterns in `docs/ui/DEPLOY.md`.
 3. Point your page `.nox` at `nyx.ui` / `nyx.ui_session` the same way as `page.nox`.
 

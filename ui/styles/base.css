@@ -7,8 +7,22 @@
   --nyx-surface: #f7faf8;
   --nyx-focus: #0b57d0;
   --nyx-space: 1rem;
-  --nyx-font: "Iowan Old Style", Palatino, Georgia, serif;
-  --nyx-motion: 180ms;
+  --nyx-space-0: 0;
+  --nyx-space-xs: 0.35rem;
+  --nyx-space-sm: 0.55rem;
+  --nyx-space-md: 1rem;
+  --nyx-space-lg: 1.5rem;
+  --nyx-space-xl: 2.25rem;
+  --nyx-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --nyx-font-ui: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+  --nyx-font-size-body: 1rem;
+  --nyx-font-size-muted: 0.95rem;
+  --nyx-font-size-caption: 0.82rem;
+  --nyx-font-size-emphasis: 1.05rem;
+  --nyx-motion: 220ms;
+  --nyx-radius: 0.35rem;
+  --nyx-line: color-mix(in srgb, var(--nyx-muted) 35%, transparent);
+  --nyx-glow: color-mix(in srgb, var(--nyx-accent) 16%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -80,10 +94,16 @@
 
 body {
   margin: 0;
-  background: var(--nyx-bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 520px at 8% -8%, var(--nyx-glow), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, color-mix(in srgb, var(--nyx-muted) 14%, transparent), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--nyx-surface) 55%, var(--nyx-bg)), var(--nyx-bg) 42%);
+  background-attachment: fixed;
   color: var(--nyx-fg);
   font-family: var(--nyx-font);
-  line-height: 1.5;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
 }
 
 #app {
@@ -95,26 +115,54 @@ body {
 .nyx-box {
   background: var(--nyx-surface);
   padding: var(--nyx-space);
+  border-radius: var(--nyx-radius);
 }
 
 .nyx-heading {
   margin: 0 0 var(--nyx-space);
   font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.nyx-scaffold > .nyx-column > .nyx-image + .nyx-heading {
+  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  margin-bottom: 0.35rem;
+  animation: nyx-rise calc(var(--nyx-motion) * 1.4) ease;
 }
 
 .nyx-text {
   display: block;
   margin: 0 0 var(--nyx-space);
+  color: var(--nyx-fg);
+}
+
+.nyx-scaffold > .nyx-column > .nyx-text:nth-of-type(1) {
+  color: var(--nyx-muted);
+  font-size: 1.08rem;
+  max-width: 36rem;
 }
 
 .nyx-button {
-  font: inherit;
+  font-family: var(--nyx-font-ui);
+  font-size: 0.95rem;
   color: #fffdf8;
   background: var(--nyx-accent);
   border: 0;
-  padding: 0.5rem 1rem;
+  border-radius: var(--nyx-radius);
+  padding: 0.55rem 1.1rem;
   margin: 0 0.5rem 0.5rem 0;
-  transition: transform var(--nyx-motion) ease, filter var(--nyx-motion) ease;
+  cursor: pointer;
+  transition:
+    transform var(--nyx-motion) ease,
+    filter var(--nyx-motion) ease,
+    box-shadow var(--nyx-motion) ease;
+}
+
+.nyx-button:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 0.35rem 1rem color-mix(in srgb, var(--nyx-accent) 28%, transparent);
 }
 
 .nyx-button:active {
@@ -130,10 +178,21 @@ body {
   box-sizing: border-box;
   font: inherit;
   color: var(--nyx-fg);
-  background: var(--nyx-surface);
-  border: 1px solid var(--nyx-muted);
-  padding: 0.5rem;
+  background: color-mix(in srgb, var(--nyx-surface) 88%, var(--nyx-bg));
+  border: 1px solid var(--nyx-line);
+  border-radius: var(--nyx-radius);
+  padding: 0.55rem 0.7rem;
   margin: 0 0 var(--nyx-space);
+  transition: border-color var(--nyx-motion) ease, box-shadow var(--nyx-motion) ease;
+}
+
+.nyx-input:focus-visible,
+.nyx-secret:focus-visible,
+.nyx-area:focus-visible,
+.nyx-number:focus-visible,
+.nyx-select:focus-visible {
+  border-color: var(--nyx-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nyx-accent) 22%, transparent);
 }
 
 .nyx-area {
@@ -368,10 +427,14 @@ body {
   padding: var(--nyx-space);
   max-width: 24rem;
   width: 100%;
+  border-radius: calc(var(--nyx-radius) * 1.5);
+  border: 1px solid var(--nyx-line);
+  box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--nyx-fg) 22%, transparent);
+  animation: nyx-rise var(--nyx-motion) ease;
 }
 
 #app:has(.nyx-scaffold) {
-  max-width: 64rem;
+  max-width: 72rem;
   padding: 0;
 }
 
@@ -390,14 +453,20 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--nyx-space);
-  background: var(--nyx-surface);
-  padding: var(--nyx-space);
-  border-bottom: 1px solid var(--nyx-muted);
+  background: color-mix(in srgb, var(--nyx-surface) 86%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: calc(var(--nyx-space) * 0.9) calc(var(--nyx-space) * 1.15);
+  border-bottom: 1px solid var(--nyx-line);
+  position: sticky;
+  top: 0;
+  z-index: 4;
 }
 
 .nyx-app_bar h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
   flex: 1;
 }
 
@@ -409,9 +478,9 @@ body {
 }
 
 .nyx-drawer {
-  background: var(--nyx-surface);
+  background: color-mix(in srgb, var(--nyx-surface) 92%, var(--nyx-bg));
   padding: var(--nyx-space);
-  border-bottom: 1px solid var(--nyx-muted);
+  border-bottom: 1px solid var(--nyx-line);
   transition: opacity var(--nyx-motion) ease, transform var(--nyx-motion) ease;
 }
 
@@ -436,23 +505,32 @@ body {
   color: var(--nyx-fg);
   background: transparent;
   border: 0;
-  padding: 0.5rem 0.75rem;
+  border-radius: var(--nyx-radius);
+  padding: 0.55rem 0.75rem;
   margin: 0;
   cursor: pointer;
+  transition: background var(--nyx-motion) ease, color var(--nyx-motion) ease;
+}
+
+.nyx-tile:hover {
+  background: color-mix(in srgb, var(--nyx-accent) 12%, transparent);
 }
 
 .nyx-link {
   color: var(--nyx-accent);
   text-decoration: underline;
+  text-underline-offset: 0.15em;
   padding-left: 0.75rem;
 }
 
 .nyx-card {
-  background: var(--nyx-surface);
-  padding: var(--nyx-space);
+  background: color-mix(in srgb, var(--nyx-surface) 94%, transparent);
+  padding: calc(var(--nyx-space) * 1.1);
   margin: 0 0 var(--nyx-space);
-  border: 1px solid var(--nyx-muted);
-  animation: nyx-rise var(--nyx-motion) ease;
+  border: 1px solid var(--nyx-line);
+  border-radius: calc(var(--nyx-radius) * 1.4);
+  box-shadow: 0 0.6rem 1.4rem color-mix(in srgb, var(--nyx-fg) 6%, transparent);
+  animation: nyx-rise calc(var(--nyx-motion) * 1.2) ease;
 }
 
 @keyframes nyx-rise {
@@ -479,9 +557,11 @@ body {
 
 .nyx-image {
   display: block;
-  max-width: 4rem;
+  max-width: 4.5rem;
   height: auto;
-  margin: 0 0 var(--nyx-space);
+  margin: 0 0 calc(var(--nyx-space) * 0.75);
+  filter: drop-shadow(0 0.4rem 0.8rem color-mix(in srgb, var(--nyx-accent) 25%, transparent));
+  animation: nyx-rise calc(var(--nyx-motion) * 1.6) ease;
 }
 
 .nyx-wizard {
@@ -512,12 +592,14 @@ body {
 
 .nyx-toast {
   position: sticky;
-  top: var(--nyx-space);
-  z-index: 3;
+  top: calc(var(--nyx-space) + 0.25rem);
+  z-index: 5;
   margin: 0 0 var(--nyx-space);
   padding: 0.75rem var(--nyx-space);
   background: var(--nyx-surface);
   border-left: 4px solid var(--nyx-accent);
+  border-radius: var(--nyx-radius);
+  box-shadow: 0 0.5rem 1.2rem color-mix(in srgb, var(--nyx-fg) 10%, transparent);
   animation: nyx-rise var(--nyx-motion) ease;
 }
 
@@ -531,22 +613,34 @@ body {
 
 .nyx-badge {
   display: inline-block;
-  font-size: 0.85rem;
-  padding: 0.15rem 0.5rem;
-  margin: 0 0.35rem 0 0;
+  font-family: var(--nyx-font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  margin: 0 0.35rem 0.35rem 0;
   background: var(--nyx-accent);
   color: #fffdf8;
+  border-radius: var(--nyx-radius);
 }
 
 .nyx-chip {
-  font: inherit;
+  font-family: var(--nyx-font-ui);
+  font-size: 0.9rem;
   display: inline-block;
-  padding: 0.35rem 0.75rem;
+  padding: 0.4rem 0.85rem;
   margin: 0 0.35rem 0.35rem 0;
-  border: 1px solid var(--nyx-muted);
+  border: 1px solid var(--nyx-line);
+  border-radius: var(--nyx-radius);
   background: var(--nyx-surface);
   color: var(--nyx-fg);
   cursor: pointer;
+  transition: background var(--nyx-motion) ease, border-color var(--nyx-motion) ease;
+}
+
+.nyx-chip:hover {
+  border-color: var(--nyx-accent);
+  background: color-mix(in srgb, var(--nyx-accent) 10%, var(--nyx-surface));
 }
 
 .nyx-chip:focus-visible {
@@ -589,9 +683,10 @@ body {
 .nyx-spark {
   margin: 0 0 var(--nyx-space);
   color: var(--nyx-accent);
-  background: var(--nyx-surface);
+  background: color-mix(in srgb, var(--nyx-surface) 94%, transparent);
   padding: var(--nyx-space);
-  border: 1px solid var(--nyx-muted);
+  border: 1px solid var(--nyx-line);
+  border-radius: calc(var(--nyx-radius) * 1.4);
 }
 
 .nyx-spark figcaption {
@@ -645,12 +740,36 @@ body {
 }
 
 .nyx-scaffold > .nyx-column {
-  padding: var(--nyx-space);
+  padding: calc(var(--nyx-space) * 1.35) calc(var(--nyx-space) * 1.25);
+}
+
+.nyx-grid > .nyx-card {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+.nyx-step {
+  border-radius: calc(var(--nyx-radius) * 1.2);
+  border-color: var(--nyx-line);
+}
+
+.nyx-meter,
+.nyx-bar,
+.nyx-series-track {
+  border-radius: var(--nyx-radius);
+  overflow: hidden;
+  border-color: var(--nyx-line);
+}
+
+.nyx-meter span:last-child,
+.nyx-bar span,
+.nyx-series-track > span {
+  transition: width calc(var(--nyx-motion) * 1.5) ease;
 }
 
 @media (min-width: 40.01rem) {
   .nyx-scaffold {
-    grid-template-columns: 14rem 1fr;
+    grid-template-columns: 15rem 1fr;
     grid-template-rows: auto 1fr;
   }
 
@@ -661,7 +780,7 @@ body {
   .nyx-drawer {
     grid-row: 2;
     border-bottom: 0;
-    border-right: 1px solid var(--nyx-muted);
+    border-right: 1px solid var(--nyx-line);
   }
 
   .nyx-drawer[hidden] {
@@ -702,4 +821,373 @@ body {
   .nyx-button:active {
     transform: none;
   }
+
+  .nyx-enter {
+    animation: none !important;
+  }
+}
+
+/* Faz 21–22: layout / tipografi / yüzey tokenları */
+[data-nyx-pad="0"] { padding: var(--nyx-space-0); }
+[data-nyx-pad="xs"] { padding: var(--nyx-space-xs); }
+[data-nyx-pad="sm"] { padding: var(--nyx-space-sm); }
+[data-nyx-pad="md"] { padding: var(--nyx-space-md); }
+[data-nyx-pad="lg"] { padding: var(--nyx-space-lg); }
+[data-nyx-pad="xl"] { padding: var(--nyx-space-xl); }
+
+.nyx-row[data-nyx-gap],
+.nyx-column[data-nyx-gap],
+.nyx-split[data-nyx-gap],
+.nyx-nav_rail[data-nyx-gap],
+.nyx-bottom_bar[data-nyx-gap],
+.nyx-box[data-nyx-gap],
+.nyx-card[data-nyx-gap] {
+  gap: var(--nyx-space-0);
+}
+[data-nyx-gap="xs"] { gap: var(--nyx-space-xs); }
+[data-nyx-gap="sm"] { gap: var(--nyx-space-sm); }
+[data-nyx-gap="md"] { gap: var(--nyx-space-md); }
+[data-nyx-gap="lg"] { gap: var(--nyx-space-lg); }
+[data-nyx-gap="xl"] { gap: var(--nyx-space-xl); }
+
+.nyx-row[data-nyx-align="start"],
+.nyx-column[data-nyx-align="start"] { align-items: flex-start; }
+.nyx-row[data-nyx-align="center"],
+.nyx-column[data-nyx-align="center"] { align-items: center; }
+.nyx-row[data-nyx-align="end"],
+.nyx-column[data-nyx-align="end"] { align-items: flex-end; }
+.nyx-row[data-nyx-align="stretch"],
+.nyx-column[data-nyx-align="stretch"] { align-items: stretch; }
+
+.nyx-row[data-nyx-justify="start"],
+.nyx-column[data-nyx-justify="start"] { justify-content: flex-start; }
+.nyx-row[data-nyx-justify="center"],
+.nyx-column[data-nyx-justify="center"] { justify-content: center; }
+.nyx-row[data-nyx-justify="end"],
+.nyx-column[data-nyx-justify="end"] { justify-content: flex-end; }
+.nyx-row[data-nyx-justify="between"],
+.nyx-column[data-nyx-justify="between"] { justify-content: space-between; }
+.nyx-row[data-nyx-justify="around"],
+.nyx-column[data-nyx-justify="around"] { justify-content: space-around; }
+
+[data-nyx-grow="1"] { flex: 1 1 auto; min-width: 0; }
+
+[data-nyx-surface="plain"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-nyx-surface="surface"] {
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-line);
+}
+[data-nyx-surface="elevated"] {
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-line);
+  box-shadow: 0 0.6rem 1.4rem color-mix(in srgb, var(--nyx-fg) 8%, transparent);
+}
+[data-nyx-surface="sunken"] {
+  background: color-mix(in srgb, var(--nyx-bg) 70%, var(--nyx-surface));
+  border: 1px solid var(--nyx-line);
+}
+
+.nyx-copy {
+  display: block;
+  margin: 0 0 var(--nyx-space-sm);
+  font-size: var(--nyx-font-size-body);
+}
+.nyx-copy[data-nyx-role="muted"] {
+  color: var(--nyx-muted);
+  font-size: var(--nyx-font-size-muted);
+}
+.nyx-copy[data-nyx-role="caption"] {
+  color: var(--nyx-muted);
+  font-size: var(--nyx-font-size-caption);
+  letter-spacing: 0.02em;
+}
+.nyx-copy[data-nyx-role="emphasis"] {
+  font-size: var(--nyx-font-size-emphasis);
+  font-weight: 600;
+}
+
+.nyx-chip[data-nyx-selected="1"],
+.nyx-chip[aria-pressed="true"] {
+  background: var(--nyx-accent);
+  color: #fffdf8;
+  border-color: var(--nyx-accent);
+}
+
+.nyx-nav_rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nyx-space-xs);
+  padding: var(--nyx-space-sm);
+  background: color-mix(in srgb, var(--nyx-surface) 92%, var(--nyx-bg));
+  border-right: 1px solid var(--nyx-line);
+  min-width: 11rem;
+}
+
+.nyx-bottom_bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nyx-space-xs);
+  justify-content: space-around;
+  padding: var(--nyx-space-sm);
+  border-top: 1px solid var(--nyx-line);
+  background: color-mix(in srgb, var(--nyx-surface) 90%, transparent);
+  position: sticky;
+  bottom: 0;
+}
+
+.nyx-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nyx-space-xs);
+  align-items: center;
+  margin: 0 0 var(--nyx-space-md);
+}
+
+.nyx-crumb {
+  font-family: var(--nyx-font-ui);
+  font-size: 0.9rem;
+  color: var(--nyx-accent);
+  background: transparent;
+  border: 0;
+  padding: 0.2rem 0.35rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.nyx-crumb:not(:last-child)::after {
+  content: "/";
+  margin-left: 0.35rem;
+  color: var(--nyx-muted);
+  text-decoration: none;
+}
+
+.nyx-split {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: var(--nyx-space-md);
+  align-items: start;
+}
+
+@media (max-width: 40rem) {
+  .nyx-split {
+    grid-template-columns: 1fr;
+  }
+
+  .nyx-nav_rail {
+    min-width: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--nyx-line);
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.nyx-enter {
+  animation: nyx-rise calc(var(--nyx-motion) * 1.5) ease;
+}
+
+
+/* Faz 28–32: layout v2, form, overlay, pager, intent */
+[data-nyx-wrap="wrap"] { flex-wrap: wrap; }
+[data-nyx-wrap="nowrap"] { flex-wrap: nowrap; }
+[data-nyx-width="fill"] { width: 100%; }
+[data-nyx-width="hug"] { width: auto; }
+[data-nyx-width="xs"] { width: 4rem; }
+[data-nyx-width="sm"] { width: 8rem; }
+[data-nyx-width="md"] { width: 16rem; }
+[data-nyx-width="lg"] { width: 24rem; }
+[data-nyx-width="xl"] { width: 32rem; }
+[data-nyx-width="full"] { width: 100%; }
+[data-nyx-maxw="sm"] { max-width: 24rem; }
+[data-nyx-maxw="md"] { max-width: 36rem; }
+[data-nyx-maxw="lg"] { max-width: 48rem; }
+[data-nyx-maxw="xl"] { max-width: 64rem; }
+[data-nyx-scroll="1"] { overflow: auto; max-height: 20rem; }
+
+.nyx-stack {
+  position: relative;
+  background: transparent;
+  padding: 0;
+}
+.nyx-layer {
+  background: transparent;
+  padding: 0;
+}
+.nyx-layer[data-nyx-slot="top"] {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+}
+.nyx-layer[data-nyx-slot="center"] {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+.nyx-layer[data-nyx-slot="bottom"] {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+}
+.nyx-scroll {
+  overflow: auto;
+  max-height: 16rem;
+  background: transparent;
+}
+
+.nyx-toggle,
+.nyx-radio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 var(--nyx-space-sm);
+  font: inherit;
+}
+.nyx-toggle input {
+  width: 2.4rem;
+  height: 1.25rem;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--nyx-muted);
+  position: relative;
+  cursor: pointer;
+}
+.nyx-toggle input::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: #fffdf8;
+  transition: transform var(--nyx-motion) ease;
+}
+.nyx-toggle input:checked {
+  background: var(--nyx-accent);
+}
+.nyx-toggle input:checked::after {
+  transform: translateX(1.05rem);
+}
+
+.nyx-search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 0 var(--nyx-space);
+}
+.nyx-date {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--nyx-fg);
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-line);
+  border-radius: var(--nyx-radius);
+  padding: 0.55rem 0.7rem;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-menu,
+.nyx-popover {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(20 19 17 / 0.35);
+  z-index: 6;
+  padding: var(--nyx-space);
+}
+.nyx-menu[hidden],
+.nyx-popover[hidden] { display: none; }
+.nyx-menu > .nyx-menu_item,
+.nyx-popover > * {
+  background: var(--nyx-surface);
+}
+.nyx-menu {
+  place-items: start center;
+  padding-top: 4rem;
+}
+.nyx-menu .nyx-menu_item,
+.nyx-menu > button {
+  display: block;
+  width: min(20rem, 100%);
+  text-align: left;
+  margin: 0 0 0.25rem;
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-line);
+  border-radius: var(--nyx-radius);
+  padding: 0.65rem 0.85rem;
+  font: inherit;
+  cursor: pointer;
+}
+.nyx-popover > * {
+  max-width: 22rem;
+  width: 100%;
+  padding: var(--nyx-space);
+  border: 1px solid var(--nyx-line);
+  border-radius: calc(var(--nyx-radius) * 1.4);
+  box-shadow: 0 1rem 2rem color-mix(in srgb, var(--nyx-fg) 18%, transparent);
+}
+.nyx-tooltip {
+  display: inline-block;
+  font-size: var(--nyx-font-size-caption);
+  color: var(--nyx-muted);
+  border-bottom: 1px dotted var(--nyx-muted);
+}
+
+.nyx-pager {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 var(--nyx-space);
+}
+.nyx-page_bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-button[data-nyx-intent="ghost"] {
+  background: transparent;
+  color: var(--nyx-accent);
+  border: 1px solid var(--nyx-line);
+}
+.nyx-button[data-nyx-intent="danger"] {
+  background: #8f1d1d;
+  color: #fffdf8;
+}
+.nyx-button[data-nyx-intent="success"] {
+  background: #1f6b3a;
+  color: #fffdf8;
+}
+:root {
+  --nyx-danger: #8f1d1d;
+  --nyx-success: #1f6b3a;
+}
+:root[data-nyx-theme="dark"] {
+  --nyx-danger: #e07070;
+  --nyx-success: #6bcf8e;
+}
+
+.nyx-skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--nyx-accent);
+  color: #fffdf8;
+  padding: 0.5rem 0.75rem;
+  z-index: 10;
+}
+.nyx-skip:focus {
+  left: var(--nyx-space);
+  top: var(--nyx-space);
 }

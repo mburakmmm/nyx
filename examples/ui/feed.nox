@@ -30,8 +30,14 @@ def view(state: Feed) -> Node:
     bar: Node = nyx.ui.app_bar(shell, "Akış", "bar")
     nyx.ui.badge(bar, "beta", "count")
     body: Node = nyx.ui.column(shell, "body")
-    nyx.ui.chip(body, "Tümü", "filter_all", "f_all")
-    nyx.ui.chip(body, "Okunan", "filter_read", "f_read")
+    sel_all: int = 0
+    sel_read: int = 0
+    if state.filter == "all":
+        sel_all = 1
+    if state.filter == "read":
+        sel_read = 1
+    nyx.ui.chip(body, "Tümü", "filter_all", sel_all, "f_all")
+    nyx.ui.chip(body, "Okunan", "filter_read", sel_read, "f_read")
     nyx.ui.button(body, "Yükleniyor", "as_loading", "as_loading")
     nyx.ui.button(body, "Boş", "as_empty", "as_empty")
     nyx.ui.button(body, "Hata", "as_error", "as_error")

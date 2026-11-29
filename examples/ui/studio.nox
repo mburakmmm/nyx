@@ -1,0 +1,767 @@
+# Nyx Atölye — tek Nox dosyasında ürün demosu.
+# Yazar HTML/CSS/JS yazmaz; kabuk examples/ui/studio.html.
+# Derleme:
+#   noxc build --target wasm32-freestanding --asyncify examples/ui/studio.nox -o examples/ui/studio.wasm
+# Açılış: noxc run examples/ui/server.nox → http://127.0.0.1:8766/ui/studio.html
+
+import nyx.ui
+import nyx.ui_kit
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class Studio:
+    route: str
+    drawer: int
+    mode: str
+    density: str
+    tone: str
+    toast: str
+    toast_level: int
+    inbox_phase: str
+    inbox_filter: str
+    confirm: int
+    pending: str
+    step: int
+    name: str
+    role: str
+    name_err: str
+    role_err: str
+    wave: int
+    capacity: int
+    visits: int
+    form_name: str
+    form_err: str
+    detail: str
+    breakpoint: str
+    menu_open: int
+    notify_on: int
+    radio_val: str
+    search_q: str
+    search_val: str
+    day: str
+    page_num: int
+
+    def __init__(self: Studio) -> None:
+        self.route = "home"
+        self.drawer = 1
+        self.mode = "light"
+        self.density = "cozy"
+        self.tone = "forest"
+        self.toast = ""
+        self.toast_level = 0
+        self.inbox_phase = "ready"
+        self.inbox_filter = "all"
+        self.confirm = 0
+        self.pending = ""
+        self.step = 0
+        self.name = ""
+        self.role = ""
+        self.name_err = ""
+        self.role_err = ""
+        self.wave = 0
+        self.capacity = 68
+        self.visits = 0
+        self.form_name = ""
+        self.form_err = ""
+        self.detail = "a"
+        self.breakpoint = "desktop"
+        self.menu_open = 0
+        self.notify_on = 1
+        self.radio_val = "a"
+        self.search_q = ""
+        self.search_val = "tr"
+        self.day = "2026-11-29"
+        self.page_num = 1
+
+def _paint_theme(state: Studio) -> None:
+    nyx.ui.theme(state.mode, state.density, state.tone)
+
+def _go(state: Studio, route: str) -> None:
+    state.route = route
+    state.toast = ""
+    nyx.ui.navigate(route)
+
+def _spark(parent: Node, state: Studio) -> None:
+    spark: Node = nyx.ui.sparkline(parent, "Haftalık etkileşim", "spark")
+    if state.wave == 0:
+        nyx.ui.spark_point(spark, 18, "p0")
+        nyx.ui.spark_point(spark, 34, "p1")
+        nyx.ui.spark_point(spark, 28, "p2")
+        nyx.ui.spark_point(spark, 52, "p3")
+        nyx.ui.spark_point(spark, 47, "p4")
+        nyx.ui.spark_point(spark, 71, "p5")
+        nyx.ui.spark_point(spark, 64, "p6")
+    if state.wave == 1:
+        nyx.ui.spark_point(spark, 40, "p0")
+        nyx.ui.spark_point(spark, 55, "p1")
+        nyx.ui.spark_point(spark, 48, "p2")
+        nyx.ui.spark_point(spark, 66, "p3")
+        nyx.ui.spark_point(spark, 72, "p4")
+        nyx.ui.spark_point(spark, 58, "p5")
+        nyx.ui.spark_point(spark, 81, "p6")
+    if state.wave == 2:
+        nyx.ui.spark_point(spark, 22, "p0")
+        nyx.ui.spark_point(spark, 29, "p1")
+        nyx.ui.spark_point(spark, 41, "p2")
+        nyx.ui.spark_point(spark, 38, "p3")
+        nyx.ui.spark_point(spark, 60, "p4")
+        nyx.ui.spark_point(spark, 77, "p5")
+        nyx.ui.spark_point(spark, 92, "p6")
+
+def _series(parent: Node, state: Studio) -> None:
+    ser: Node = nyx.ui.series(parent, "Kanallar", "ser")
+    if state.wave == 0:
+        nyx.ui.series_point(ser, "Web", 78, "web")
+        nyx.ui.series_point(ser, "API", 54, "api")
+        nyx.ui.series_point(ser, "İş", 36, "job")
+        nyx.ui.series_point(ser, "UI", 62, "ui")
+    if state.wave == 1:
+        nyx.ui.series_point(ser, "Web", 64, "web")
+        nyx.ui.series_point(ser, "API", 71, "api")
+        nyx.ui.series_point(ser, "İş", 48, "job")
+        nyx.ui.series_point(ser, "UI", 80, "ui")
+    if state.wave == 2:
+        nyx.ui.series_point(ser, "Web", 88, "web")
+        nyx.ui.series_point(ser, "API", 45, "api")
+        nyx.ui.series_point(ser, "İş", 57, "job")
+        nyx.ui.series_point(ser, "UI", 73, "ui")
+
+def _catalog(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Katalog", 2, "h")
+    nyx.ui.copy(body, "Layout v2, form, overlay, pager, intent — kırılım " + state.breakpoint, "muted", "lead")
+    nyx.ui.toggle(body, "Bildirimler", state.notify_on, "notify", "notify")
+    rg: Node = nyx.ui.radio_group(body, "rg")
+    sel_a: int = 0
+    sel_b: int = 0
+    if state.radio_val == "a":
+        sel_a = 1
+    if state.radio_val == "b":
+        sel_b = 1
+    nyx.ui.radio(rg, "Seçenek A", "a", sel_a, "pick", "ra")
+    nyx.ui.radio(rg, "Seçenek B", "b", sel_b, "pick", "rb")
+    sc: Node = nyx.ui.search_choice(body, state.search_val, state.search_q, "lang", "sc")
+    nyx.ui.option(sc, "Türkçe", "tr", "tr")
+    nyx.ui.option(sc, "English", "en", "en")
+    nyx.ui.option(sc, "Deutsch", "de", "de")
+    nyx.ui.date_field(body, state.day, "day", "day")
+    row: Node = nyx.ui.row(body, "intents")
+    nyx.ui.wrap(row, "wrap")
+    nyx.ui.gap(row, "sm")
+    nyx.ui.button_intent(row, "Primary", "toast_demo", "primary", "ip")
+    nyx.ui.button_intent(row, "Ghost", "toast_demo", "ghost", "ig")
+    nyx.ui.button_intent(row, "Danger", "ask", "danger", "id")
+    nyx.ui.button_intent(row, "Success", "toast_demo", "success", "is")
+    nyx.ui.button(body, "Menü aç", "open_menu", "om")
+    menu: Node = nyx.ui.menu(body, state.menu_open, "close_menu", "menu")
+    nyx.ui.menu_item(menu, "Profil", "nav_about", "mi0")
+    nyx.ui.menu_item(menu, "Kapat", "close_menu", "mi1")
+    st: Node = nyx.ui.stack(body, "stack")
+    nyx.ui.surface(st, "sunken")
+    nyx.ui.pad(st, "lg")
+    base: Node = nyx.ui.layer(st, "base", "base")
+    nyx.ui.copy(base, "Stack tabanı", "body", "sb")
+    top: Node = nyx.ui.layer(st, "top", "top")
+    nyx.ui.badge(top, "üst", "tb")
+    scroll: Node = nyx.ui.scroll_box(body, "scroller")
+    nyx.ui.copy(scroll, "Kaydırılabilir blok satır 1", "caption", "sc1")
+    nyx.ui.copy(scroll, "Kaydırılabilir blok satır 2", "caption", "sc2")
+    nyx.ui.copy(scroll, "Kaydırılabilir blok satır 3", "caption", "sc3")
+    nyx.ui.copy(scroll, "Kaydırılabilir blok satır 4", "caption", "sc4")
+    nyx.ui.copy(scroll, "Kaydırılabilir blok satır 5", "caption", "sc5")
+    pl: Node = nyx.ui.paged_list(body, state.page_num, 3, 9, "pl")
+    start: int = (state.page_num - 1) * 3
+    nyx.ui.list_tile(pl, "Kayıt " + str(start + 1), "row_open", "p0")
+    nyx.ui.list_tile(pl, "Kayıt " + str(start + 2), "row_open", "p1")
+    nyx.ui.list_tile(pl, "Kayıt " + str(start + 3), "row_open", "p2")
+    nyx.ui.page_controls(body, state.page_num, 3, 9, "page_prev", "page_next", "pc")
+    nyx.ui_kit.confirm_card(body, "Kalıp", "ui_kit.confirm_card örneği", "cancel", "toast_demo", "kit")
+    nyx.ui.tooltip(body, "Tooltip: ek bağlam", "tip")
+
+def _shell(state: Studio, page: Node) -> Node:
+    nyx.ui.skip_link(page, "İçeriğe geç", "body", "skip")
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    bar: Node = nyx.ui.app_bar(shell, "Nyx", "bar")
+    nyx.ui.badge(bar, "atölye", "ver")
+    nyx.ui.button(bar, "Menü", "menu", "menu")
+    if state.route == "join" and nyx.ui.stack_depth() > 1:
+        nyx.ui.button(bar, "Geri", "back", "back")
+    draw: Node = nyx.ui.drawer(shell, state.drawer, "nav")
+    menu: Node = nyx.ui.list_view(draw, "menu")
+    nyx.ui.list_tile(menu, "Giriş", "nav_home", "nav_home")
+    nyx.ui.list_tile(menu, "Nabız", "nav_pulse", "nav_pulse")
+    nyx.ui.list_tile(menu, "Gelen", "nav_inbox", "nav_inbox")
+    nyx.ui.list_tile(menu, "Katıl", "nav_join", "nav_join")
+    nyx.ui.list_tile(menu, "Yerleşim", "nav_layout", "nav_layout")
+    nyx.ui.list_tile(menu, "Yazı", "nav_type", "nav_type")
+    nyx.ui.list_tile(menu, "Veri", "nav_data", "nav_data")
+    nyx.ui.list_tile(menu, "Kabuk", "nav_shell", "nav_shell")
+    nyx.ui.list_tile(menu, "Katalog", "nav_catalog", "nav_catalog")
+    nyx.ui.list_tile(menu, "Atölye", "nav_atelier", "nav_atelier")
+    nyx.ui.list_tile(menu, "Hakkında", "nav_about", "nav_about")
+    nyx.ui.divider(draw, "nav_div")
+    nyx.ui.link(draw, "docs/ui", "docs_link", "docs_link")
+    return shell
+
+def _layout_page(body: Node) -> None:
+    nyx.ui.heading(body, "Yerleşim", 2, "h")
+    nyx.ui.copy(body, "pad / gap / align / justify / grow / surface — kapalı token; ham CSS yok.", "muted", "lead")
+    row: Node = nyx.ui.row(body, "demo_row")
+    nyx.ui.pad(row, "md")
+    nyx.ui.gap(row, "sm")
+    nyx.ui.justify(row, "between")
+    nyx.ui.align(row, "center")
+    nyx.ui.surface(row, "elevated")
+    a: Node = nyx.ui.card(row, "a")
+    nyx.ui.surface(a, "sunken")
+    nyx.ui.pad(a, "sm")
+    nyx.ui.copy(a, "Kart A", "emphasis", "at")
+    b: Node = nyx.ui.card(row, "b")
+    nyx.ui.pad(b, "sm")
+    nyx.ui.grow(b, 1)
+    nyx.ui.copy(b, "Kart B (grow)", "body", "bt")
+    col: Node = nyx.ui.column(body, "stack")
+    nyx.ui.gap(col, "md")
+    nyx.ui.pad(col, "lg")
+    nyx.ui.surface(col, "surface")
+    nyx.ui.copy(col, "Sütun pad=lg gap=md surface", "caption", "ct")
+
+def _type_page(body: Node) -> None:
+    nyx.ui.heading(body, "Yazı", 2, "h")
+    nyx.ui.copy(body, "Tipografi rolleri CSS değişkenlerinde; Nox font seçmez.", "muted", "lead")
+    nyx.ui.copy(body, "Gövde metni (body)", "body", "t0")
+    nyx.ui.copy(body, "İkincil açıklama (muted)", "muted", "t1")
+    nyx.ui.copy(body, "Küçük etiket (caption)", "caption", "t2")
+    nyx.ui.copy(body, "Vurgu satırı (emphasis)", "emphasis", "t3")
+
+def _data_page(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Veri", 2, "h")
+    nyx.ui.copy(body, "field_block, chip seçimi, tablo ve boş durum.", "muted", "lead")
+    nyx.ui.field_block(body, "Ad", state.form_name, "form_name", state.form_err, "fb")
+    nyx.ui.button(body, "Kaydet", "form_save", "form_save")
+    filters: Node = nyx.ui.row(body, "chips")
+    nyx.ui.gap(filters, "xs")
+    sel_a: int = 0
+    sel_b: int = 0
+    if state.detail == "a":
+        sel_a = 1
+    if state.detail == "b":
+        sel_b = 1
+    nyx.ui.chip(filters, "Aktif", "data_a", sel_a, "ca")
+    nyx.ui.chip(filters, "Arşiv", "data_b", sel_b, "cb")
+    if state.detail == "b":
+        nyx.ui.empty_state(body, "Arşiv boş", "empty_data")
+    if state.detail == "a":
+        table: Node = nyx.ui.sheet(body, "tbl")
+        head: Node = nyx.ui.line(table, "th")
+        nyx.ui.head_cell(head, "Id", "sort_id", 0, "hid")
+        nyx.ui.head_cell(head, "Başlık", "sort_title", 0, "ht")
+        nyx.ui.cell(head, "", "hact")
+        r1: Node = nyx.ui.line(table, "r1")
+        nyx.ui.cell(r1, "1", "id1")
+        nyx.ui.cell(r1, "Kabuk iskeleti", "t1")
+        nyx.ui.action_cell(r1, "Aç", "row_open", "act1")
+
+def _shell_page(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Kabuk", 2, "h")
+    nyx.ui.copy(body, "breadcrumb, split, nav_rail, bottom_bar.", "muted", "lead")
+    crumbs: Node = nyx.ui.breadcrumb(body, "bc")
+    nyx.ui.crumb(crumbs, "Giriş", "nav_home", "c0")
+    nyx.ui.crumb(crumbs, "Kabuk", "nav_shell", "c1")
+    split: Node = nyx.ui.split(body, "split")
+    nyx.ui.gap(split, "md")
+    rail: Node = nyx.ui.nav_rail(split, "rail")
+    nyx.ui.pad(rail, "sm")
+    nyx.ui.list_tile(rail, "Özet A", "data_a", "ra")
+    nyx.ui.list_tile(rail, "Özet B", "data_b", "rb")
+    detail: Node = nyx.ui.column(split, "detail")
+    nyx.ui.pad(detail, "md")
+    nyx.ui.surface(detail, "elevated")
+    if state.detail == "a":
+        nyx.ui.copy(detail, "Master–detail: A seçili", "emphasis", "d0")
+    if state.detail == "b":
+        nyx.ui.copy(detail, "Master–detail: B seçili", "emphasis", "d1")
+    bottom: Node = nyx.ui.bottom_bar(body, "bb")
+    nyx.ui.button(bottom, "Giriş", "nav_home", "bb0")
+    nyx.ui.button(bottom, "Nabız", "nav_pulse", "bb1")
+    nyx.ui.button(bottom, "Veri", "nav_data", "bb2")
+
+def _home(body: Node, state: Studio) -> None:
+    nyx.ui.image(body, "/ui/assets/mark.svg", "Nyx", "mark")
+    nyx.ui.heading(body, "Nyx", 1, "brand")
+    nyx.ui.copy(body, "Bildirim ağacından ürün arayüzüne — tek Nox dosyası, sıfır sayfa HTML’i.", "muted", "lead")
+    actions: Node = nyx.ui.row(body, "cta")
+    nyx.ui.button(actions, "Nabza bak", "cta_pulse", "cta_pulse")
+    nyx.ui.button(actions, "Katıl", "cta_join", "cta_join")
+    nyx.ui.spacer(body, 2, "sp0")
+    grid: Node = nyx.ui.grid(body, 3, "stats")
+    c1: Node = nyx.ui.card(grid, "s1")
+    nyx.ui.badge(c1, "tel", "b1")
+    nyx.ui.heading(c1, "nyx-ui 1", 3, "s1h")
+    nyx.ui.text(c1, "Kararlı köprü. Paket sürümünden ayrı.", "s1t")
+    c2: Node = nyx.ui.card(grid, "s2")
+    nyx.ui.badge(c2, "wasm", "b2")
+    nyx.ui.heading(c2, "Freestanding", 3, "s2h")
+    nyx.ui.text(c2, "Asyncify oturum; Worker ürün yolu.", "s2t")
+    c3: Node = nyx.ui.card(grid, "s3")
+    nyx.ui.badge(c3, "dx", "b3")
+    nyx.ui.heading(c3, "generate ui", 3, "s3h")
+    nyx.ui.text(c3, "Şablon + yeniden derleme döngüsü.", "s3t")
+    nyx.ui.spacer(body, 1, "sp1")
+    nyx.ui.status(body, "ziyaret " + str(state.visits), "st")
+
+def _pulse(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Nabız", 2, "h")
+    nyx.ui.text(body, "Canlı ölçüm yüzeyi — sparkline, seri ve kapasite.", "lead")
+    tools: Node = nyx.ui.row(body, "tools")
+    nyx.ui.button(tools, "Dalga yenile", "wave", "wave")
+    nyx.ui.button(tools, "Kapasite +", "cap_up", "cap_up")
+    nyx.ui.button(tools, "Kapasite −", "cap_down", "cap_down")
+    nyx.ui.meter(body, "Kapasite", state.capacity, "cap")
+    _spark(body, state)
+    _series(body, state)
+    bars: Node = nyx.ui.bars(body, "bars")
+    nyx.ui.bar(bars, "Çizim", 84, "bar_draw")
+    nyx.ui.bar(bars, "Oturum", 61, "bar_sess")
+    nyx.ui.bar(bars, "RPC", 43, "bar_rpc")
+
+def _inbox(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Gelen kutusu", 2, "h")
+    nyx.ui.text(body, "Liste durumları, chip süzgeç, toast ve onay penceresi.", "lead")
+    filters: Node = nyx.ui.row(body, "filters")
+    sel_all: int = 0
+    sel_read: int = 0
+    sel_draft: int = 0
+    if state.inbox_filter == "all":
+        sel_all = 1
+    if state.inbox_filter == "read":
+        sel_read = 1
+    if state.inbox_filter == "draft":
+        sel_draft = 1
+    nyx.ui.chip(filters, "Tümü", "filter_all", sel_all, "f_all")
+    nyx.ui.chip(filters, "Okunan", "filter_read", sel_read, "f_read")
+    nyx.ui.chip(filters, "Taslak", "filter_draft", sel_draft, "f_draft")
+    phases: Node = nyx.ui.row(body, "phases")
+    nyx.ui.button(phases, "Dolu", "as_ready", "as_ready")
+    nyx.ui.button(phases, "Yükleniyor", "as_loading", "as_loading")
+    nyx.ui.button(phases, "Boş", "as_empty", "as_empty")
+    nyx.ui.button(phases, "Hata", "as_error", "as_error")
+    if state.inbox_phase == "loading":
+        nyx.ui.skeleton(body, 1, "yükleniyor", "sk")
+    if state.inbox_phase == "empty":
+        nyx.ui.empty_state(body, "Gösterilecek kayıt yok", "empty")
+        nyx.ui.button(body, "Örnek ekle", "seed", "seed")
+    if state.inbox_phase == "error":
+        nyx.ui.skeleton(body, 2, "ağ hatası", "err")
+        nyx.ui.button(body, "Yeniden dene", "as_ready", "retry")
+    if state.inbox_phase == "ready":
+        items: Node = nyx.ui.list_view(body, "items")
+        if state.inbox_filter == "all" or state.inbox_filter == "read":
+            nyx.ui.list_tile(items, "Kabuk iskeleti hazır", "open_a", "a")
+        if state.inbox_filter == "all" or state.inbox_filter == "draft":
+            nyx.ui.list_tile(items, "Wizard taslağı", "open_b", "b")
+        if state.inbox_filter == "all":
+            nyx.ui.list_tile(items, "Sparkline ölçümü", "open_c", "c")
+        nyx.ui.button(body, "Seçiliyi sil", "ask", "ask")
+
+def _join(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Katıl", 2, "h")
+    nyx.ui.text(body, "Yığın gezinme + sihirbaz + odak tuzağı.", "lead")
+    wiz: Node = nyx.ui.wizard(body, state.step, 3, "wiz")
+    s0: Node = nyx.ui.step(wiz, "İsim", "s0")
+    nyx.ui.label(s0, "Adınız", "name", "name_l")
+    nyx.ui.field(s0, state.name, "name", "name")
+    if len(state.name_err) > 0:
+        nyx.ui.error(s0, state.name_err, "name", "name_e")
+    nyx.ui.button(s0, "İleri", "next", "next0")
+    s1: Node = nyx.ui.step(wiz, "Rol", "s1")
+    nyx.ui.label(s1, "Rol", "role", "role_l")
+    nyx.ui.field(s1, state.role, "role", "role")
+    if len(state.role_err) > 0:
+        nyx.ui.error(s1, state.role_err, "role", "role_e")
+    nyx.ui.button(s1, "Geri adım", "prev", "prev1")
+    nyx.ui.button(s1, "İleri", "next", "next1")
+    s2: Node = nyx.ui.step(wiz, "Özet", "s2")
+    nyx.ui.text(s2, state.name + " · " + state.role, "sum")
+    nyx.ui.notice(s2, "Gönderince toast ve nabız rotasına dönülür.", 0, "hint")
+    nyx.ui.button(s2, "Geri adım", "prev", "prev2")
+    nyx.ui.button(s2, "Gönder", "send_join", "send_join")
+
+def _atelier(body: Node, state: Studio) -> None:
+    nyx.ui.heading(body, "Atölye", 2, "h")
+    nyx.ui.text(body, "Tema tokenları — kip, yoğunluk, ton. Ham CSS yok.", "lead")
+    nyx.ui.status(body, state.mode + " / " + state.density + " / " + state.tone, "cur")
+    nyx.ui.divider(body, "d0")
+    nyx.ui.label(body, "Kip", "mode_light", "mode_l")
+    modes: Node = nyx.ui.row(body, "modes")
+    nyx.ui.button(modes, "Açık", "mode_light", "mode_light")
+    nyx.ui.button(modes, "Koyu", "mode_dark", "mode_dark")
+    nyx.ui.button(modes, "Sistem", "mode_system", "mode_system")
+    nyx.ui.label(body, "Yoğunluk", "den_cozy", "den_l")
+    dens: Node = nyx.ui.row(body, "dens")
+    nyx.ui.button(dens, "Rahat", "den_cozy", "den_cozy")
+    nyx.ui.button(dens, "Sıkı", "den_compact", "den_compact")
+    nyx.ui.label(body, "Ton", "tone_forest", "tone_l")
+    tones: Node = nyx.ui.row(body, "tones")
+    nyx.ui.button(tones, "Forest", "tone_forest", "tone_forest")
+    nyx.ui.button(tones, "Slate", "tone_slate", "tone_slate")
+    nyx.ui.button(tones, "Ink", "tone_ink", "tone_ink")
+    sample: Node = nyx.ui.card(body, "sample")
+    nyx.ui.heading(sample, "Örnek yüzey", 3, "sh")
+    nyx.ui.text(sample, "Kart, rozet ve düğme aynı belirteçleri paylaşır.", "st")
+    nyx.ui.badge(sample, "canlı", "sb")
+    nyx.ui.button(sample, "Toast dene", "toast_demo", "toast_demo")
+
+def _about(body: Node) -> None:
+    nyx.ui.heading(body, "Hakkında", 2, "h")
+    nyx.ui.text(body, "Bu sayfa yalnızca Nyx UI bildirim ağacıdır. Metin textContent ile basılır; innerHTML yoktur.", "lead")
+    nyx.ui.notice(body, "Ürün yolu: Worker. Wasm threads opt-in (COOP/COEP).", 1, "n1")
+    tabs: Node = nyx.ui.tabs(body, 0, "tabs")
+    nyx.ui.tab(tabs, "Tel", "tab_wire", "tab_wire")
+    nyx.ui.tab(tabs, "Kabuk", "tab_shell", "tab_shell")
+    nyx.ui.tab(tabs, "DX", "tab_dx", "tab_dx")
+    panel: Node = nyx.ui.panel(body, "panel")
+    nyx.ui.text(panel, "nyx-ui 1 · scaffold · theme · stack · wizard · toast · sparkline · generate ui", "p0")
+    nyx.ui.divider(body, "d1")
+    nyx.ui.link(body, "REBUILD.md", "rebuild_link", "rebuild_link")
+
+def view(state: Studio) -> Node:
+    _paint_theme(state)
+    page: Node = nyx.ui.root()
+    if len(state.toast) > 0:
+        nyx.ui.toast(page, state.toast, state.toast_level, "toast")
+    shell: Node = _shell(state, page)
+    body: Node = nyx.ui.column(shell, "body")
+    if state.route == "home":
+        _home(body, state)
+    if state.route == "pulse":
+        _pulse(body, state)
+    if state.route == "inbox":
+        _inbox(body, state)
+    if state.route == "join":
+        _join(body, state)
+    if state.route == "layout":
+        _layout_page(body)
+    if state.route == "type":
+        _type_page(body)
+    if state.route == "data":
+        _data_page(body, state)
+    if state.route == "shell":
+        _shell_page(body, state)
+    if state.route == "catalog":
+        _catalog(body, state)
+    if state.route == "atelier":
+        _atelier(body, state)
+    if state.route == "about":
+        _about(body)
+    dialog: Node = nyx.ui.modal(page, state.confirm, "cancel", "dlg")
+    nyx.ui.heading(dialog, "Silinsin mi?", 3, "dh")
+    nyx.ui.text(dialog, state.pending, "dq")
+    nyx.ui.button(dialog, "İptal", "cancel", "cancel")
+    nyx.ui.button(dialog, "Sil", "delete", "delete")
+    return page
+
+def apply(state: Studio, ev: Event) -> None:
+    if ev.kind == "click" and ev.name == "menu":
+        if state.drawer == 0:
+            state.drawer = 1
+        else:
+            state.drawer = 0
+        return
+    if ev.kind == "click" and ev.name == "nav_home":
+        nyx.ui.stack_reset("home")
+        _go(state, "home")
+        return
+    if ev.kind == "click" and ev.name == "nav_pulse":
+        nyx.ui.stack_reset("pulse")
+        _go(state, "pulse")
+        return
+    if ev.kind == "click" and ev.name == "nav_inbox":
+        nyx.ui.stack_reset("inbox")
+        _go(state, "inbox")
+        return
+    if ev.kind == "click" and ev.name == "nav_join":
+        state.step = 0
+        state.name = ""
+        state.role = ""
+        state.name_err = ""
+        state.role_err = ""
+        state.route = "join"
+        state.toast = ""
+        nyx.ui.stack_reset("home")
+        nyx.ui.stack_push("join")
+        return
+    if ev.kind == "click" and ev.name == "nav_layout":
+        nyx.ui.stack_reset("layout")
+        _go(state, "layout")
+        return
+    if ev.kind == "click" and ev.name == "nav_type":
+        nyx.ui.stack_reset("type")
+        _go(state, "type")
+        return
+    if ev.kind == "click" and ev.name == "nav_data":
+        nyx.ui.stack_reset("data")
+        _go(state, "data")
+        return
+    if ev.kind == "click" and ev.name == "nav_shell":
+        nyx.ui.stack_reset("shell")
+        _go(state, "shell")
+        return
+    if ev.kind == "click" and ev.name == "nav_catalog":
+        nyx.ui.stack_reset("catalog")
+        _go(state, "catalog")
+        return
+    if ev.kind == "click" and ev.name == "nav_atelier":
+        nyx.ui.stack_reset("atelier")
+        _go(state, "atelier")
+        return
+    if ev.kind == "click" and ev.name == "nav_about":
+        nyx.ui.stack_reset("about")
+        _go(state, "about")
+        return
+    if ev.kind == "click" and ev.name == "toast_dismiss":
+        state.toast = ""
+        return
+    if ev.kind == "input" and ev.name == "form_name":
+        state.form_name = ev.value
+        return
+    if ev.kind == "click" and ev.name == "form_save":
+        state.form_err = ""
+        if len(state.form_name) == 0:
+            state.form_err = "ad gerekli"
+            return
+        state.toast = "kaydedildi"
+        state.toast_level = 1
+        return
+    if ev.kind == "click" and ev.name == "data_a":
+        state.detail = "a"
+        return
+    if ev.kind == "click" and ev.name == "data_b":
+        state.detail = "b"
+        return
+    if ev.kind == "click" and ev.name == "row_open":
+        state.toast = "satır açıldı"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and (ev.name == "sort_id" or ev.name == "sort_title"):
+        state.toast = ev.name
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "cta_pulse":
+        nyx.ui.stack_reset("pulse")
+        _go(state, "pulse")
+        return
+    if ev.kind == "click" and ev.name == "cta_join":
+        state.step = 0
+        state.name = ""
+        state.role = ""
+        state.name_err = ""
+        state.role_err = ""
+        state.route = "join"
+        nyx.ui.stack_reset("home")
+        nyx.ui.stack_push("join")
+        return
+    if ev.kind == "click" and ev.name == "docs_link":
+        state.toast = "docs/ui — API, REBUILD, PLAN"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "rebuild_link":
+        state.toast = "docs/ui/REBUILD.md"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "wave":
+        state.wave = state.wave + 1
+        if state.wave > 2:
+            state.wave = 0
+        state.toast = "dalga " + str(state.wave)
+        state.toast_level = 1
+        return
+    if ev.kind == "click" and ev.name == "cap_up":
+        if state.capacity < 100:
+            state.capacity = state.capacity + 8
+            if state.capacity > 100:
+                state.capacity = 100
+        return
+    if ev.kind == "click" and ev.name == "cap_down":
+        if state.capacity > 0:
+            state.capacity = state.capacity - 8
+            if state.capacity < 0:
+                state.capacity = 0
+        return
+    if ev.kind == "click" and ev.name == "filter_all":
+        state.inbox_filter = "all"
+        return
+    if ev.kind == "click" and ev.name == "filter_read":
+        state.inbox_filter = "read"
+        return
+    if ev.kind == "click" and ev.name == "filter_draft":
+        state.inbox_filter = "draft"
+        return
+    if ev.kind == "click" and ev.name == "as_loading":
+        state.inbox_phase = "loading"
+        state.toast = ""
+        return
+    if ev.kind == "click" and ev.name == "as_empty":
+        state.inbox_phase = "empty"
+        return
+    if ev.kind == "click" and ev.name == "as_error":
+        state.inbox_phase = "error"
+        state.toast = "liste alınamadı"
+        state.toast_level = 3
+        return
+    if ev.kind == "click" and ev.name == "as_ready":
+        state.inbox_phase = "ready"
+        state.toast = ""
+        return
+    if ev.kind == "click" and ev.name == "seed":
+        state.inbox_phase = "ready"
+        state.toast = "örnek eklendi"
+        state.toast_level = 1
+        return
+    if ev.kind == "click" and ev.name == "open_a":
+        state.toast = "açıldı: Kabuk"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "open_b":
+        state.toast = "açıldı: Wizard"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "open_c":
+        state.toast = "açıldı: Sparkline"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "ask":
+        state.pending = "Wizard taslağı"
+        state.confirm = 1
+        return
+    if ev.kind == "click" and ev.name == "cancel":
+        state.confirm = 0
+        return
+    if ev.kind == "click" and ev.name == "delete":
+        state.confirm = 0
+        state.inbox_phase = "empty"
+        state.toast = "silindi"
+        state.toast_level = 2
+        return
+    if ev.kind == "input" and ev.name == "name":
+        state.name = ev.value
+        return
+    if ev.kind == "input" and ev.name == "role":
+        state.role = ev.value
+        return
+    if ev.kind == "click" and ev.name == "back":
+        nyx.ui.stack_back()
+        return
+    if ev.kind == "click" and ev.name == "next":
+        if state.step == 0:
+            state.name_err = ""
+            if len(state.name) == 0:
+                state.name_err = "ad gerekli"
+                return
+            state.step = 1
+            return
+        if state.step == 1:
+            state.role_err = ""
+            if len(state.role) == 0:
+                state.role_err = "rol gerekli"
+                return
+            state.step = 2
+            return
+        return
+    if ev.kind == "click" and ev.name == "prev":
+        if state.step > 0:
+            state.step = state.step - 1
+        return
+    if ev.kind == "click" and ev.name == "send_join":
+        state.toast = "hoş geldin, " + state.name
+        state.toast_level = 1
+        state.visits = state.visits + 1
+        nyx.ui.stack_reset("pulse")
+        state.route = "pulse"
+        return
+    if ev.kind == "click" and ev.name == "mode_light":
+        state.mode = "light"
+        return
+    if ev.kind == "click" and ev.name == "mode_dark":
+        state.mode = "dark"
+        return
+    if ev.kind == "click" and ev.name == "mode_system":
+        state.mode = "system"
+        return
+    if ev.kind == "click" and ev.name == "den_cozy":
+        state.density = "cozy"
+        return
+    if ev.kind == "click" and ev.name == "den_compact":
+        state.density = "compact"
+        return
+    if ev.kind == "click" and ev.name == "tone_forest":
+        state.tone = "forest"
+        return
+    if ev.kind == "click" and ev.name == "tone_slate":
+        state.tone = "slate"
+        return
+    if ev.kind == "click" and ev.name == "tone_ink":
+        state.tone = "ink"
+        return
+    if ev.kind == "click" and ev.name == "toast_demo":
+        state.toast = "tema uygulandı"
+        state.toast_level = 1
+        return
+    if ev.kind == "click" and (ev.name == "tab_wire" or ev.name == "tab_shell" or ev.name == "tab_dx"):
+        state.toast = ev.name
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "open_menu":
+        state.menu_open = 1
+        return
+    if ev.kind == "click" and ev.name == "close_menu":
+        state.menu_open = 0
+        return
+    if ev.kind == "input" and ev.name == "notify":
+        if ev.value == "1":
+            state.notify_on = 1
+        else:
+            state.notify_on = 0
+        return
+    if ev.kind == "input" and ev.name == "pick":
+        state.radio_val = ev.value
+        return
+    if ev.kind == "input" and ev.name == "lang":
+        state.search_val = ev.value
+        return
+    if ev.kind == "input" and ev.name == "lang_q":
+        state.search_q = ev.value
+        return
+    if ev.kind == "input" and ev.name == "day":
+        state.day = ev.value
+        return
+    if ev.kind == "click" and ev.name == "page_prev":
+        if state.page_num > 1:
+            state.page_num = state.page_num - 1
+        return
+    if ev.kind == "click" and ev.name == "page_next":
+        if state.page_num < 3:
+            state.page_num = state.page_num + 1
+        return
+    if ev.kind == "breakpoint":
+        state.breakpoint = ev.name
+        return
+    if ev.kind == "nav":
+        nyx.ui.stack_sync(ev.name)
+        if ev.name == "home" or ev.name == "pulse" or ev.name == "inbox" or ev.name == "join" or ev.name == "layout" or ev.name == "type" or ev.name == "data" or ev.name == "shell" or ev.name == "catalog" or ev.name == "atelier" or ev.name == "about":
+            state.route = ev.name
+        return
+
+def run() -> None:
+    state: Studio = Studio()
+    nyx.ui.history()
+    nyx.ui.stack_reset("home")
+    _paint_theme(state)
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

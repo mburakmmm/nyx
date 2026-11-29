@@ -1,0 +1,31 @@
+# Yeniden kullanılabilir UI kalıpları — yalnız nyx.ui token’ları.
+# Yazar HTML/CSS yazmaz.
+
+import nyx.ui
+from nyx.ui import Node
+
+def confirm_card(parent: Node, title: str, body: str, cancel_event: str, ok_event: str, key: str) -> Node:
+    card: Node = nyx.ui.card(parent, key)
+    nyx.ui.pad(card, "md")
+    nyx.ui.gap(card, "sm")
+    nyx.ui.surface(card, "elevated")
+    nyx.ui.heading(card, title, 3, key + "_h")
+    nyx.ui.copy(card, body, "muted", key + "_b")
+    row: Node = nyx.ui.row(card, key + "_r")
+    nyx.ui.gap(row, "sm")
+    nyx.ui.button_intent(row, "İptal", cancel_event, "ghost", key + "_c")
+    nyx.ui.button_intent(row, "Onayla", ok_event, "danger", key + "_o")
+    return card
+
+def master_detail(parent: Node, key: str) -> Node:
+    split: Node = nyx.ui.split(parent, key)
+    nyx.ui.gap(split, "md")
+    return split
+
+def form_card(parent: Node, title: str, key: str) -> Node:
+    card: Node = nyx.ui.card(parent, key)
+    nyx.ui.pad(card, "md")
+    nyx.ui.gap(card, "sm")
+    nyx.ui.surface(card, "surface")
+    nyx.ui.heading(card, title, 3, key + "_h")
+    return card

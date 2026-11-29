@@ -194,7 +194,7 @@ Doğrulama, 16 Kasım 2026, bu makinede Node v26.13.0. `noxc run --target wasm32
 
 Kapı: mevcut Nyx testleri yeşil. Üretim paketi geliştirme bağımlılığı taşımaz. Protokol sürümü paket sürümünden ayrıdır. Uyumsuz istemci anlaşılır hata verir. Kapı geçti.
 
-Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.20`. Kayıt, CI yeşil olduktan sonra yapılır.
+Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.21`. Kayıt, CI yeşil olduktan sonra yapılır.
 
 - [x] Güvenlik notu, örnek deploy, CI’de WASM derlemesi ve tarayıcı
 - [x] Sürüm notu. Kayıt yayını beş iş yeşilken ve ayrıca istenince
@@ -338,3 +338,141 @@ Kapı: quickstart 5 dk; geliştirici HTML yazmadan kabuk açar. Kapı geçti.
 - [x] Hot-ish yeniden derleme (`docs/ui/REBUILD.md`)
 - [x] CI blog UI dumanı (`tests/blog_ui_test.nox` ui işinde)
 - [x] `docs/ui/API.md` katalog
+
+## DOM yolunda React-benzeri genişleme (Faz 21–27)
+
+**Karar:** Skia yok. Tel → DOM köprüsü. Yazar yalnız Nox; ham CSS/HTML/className yok. Model: primitif + token’lı tasarım sistemi + bileşen kataloğu (React ekosistemindeki MUI/Chakra katmanı). Serbest CSS string kabul edilmez.
+
+### Faz 21 — Layout primitifleri (View modeli)
+
+Kapı: Nox’tan padding/gap/align/justify seçilince DOM’da token basılır; serbest CSS yok. Kapı geçti.
+
+- [x] `pad` / `gap` / `align` / `justify` / `grow` (`row`/`column`/`box`/`card`)
+- [x] Mount + `base.css` token haritası (`--nyx-space-*`)
+- [x] `tests/ui/layout_test.nox` + Atölye layout rotası
+
+### Faz 22 — Tipografi ve yüzey sistemi
+
+Kapı: metin rolleri + yüzey yükseltmesi yalnız token ile. Kapı geçti.
+
+- [x] `copy` rolleri: `body` / `muted` / `caption` / `emphasis`
+- [x] `surface` token: `plain` / `surface` / `elevated` / `sunken`
+- [x] Tipografi skalası CSS değişkenlerinde
+
+### Faz 23 — Form ve veri yoğunluğu
+
+Kapı: tipik CRUD ekranı HTML’siz. Kapı geçti.
+
+- [x] `field_block` (label+input+error)
+- [x] `chip` seçili (`aria-pressed`)
+- [x] Tablo + boş durum kalıbı; Atölye veri sayfası
+
+### Faz 24 — Uygulama kabuğu kataloğu
+
+Kapı: SaaS kabuğu tek Nox uygulamasında. Kapı geçti.
+
+- [x] `nav_rail` / `bottom_bar` / `breadcrumb` / `crumb` / `split`
+- [x] Studio yaşayan stil rehberi rotaları
+
+### Faz 25 — Hareket, odak, geri bildirim
+
+Kapı: geçişler token’lı; a11y bozulmaz. Kapı geçti.
+
+- [x] Sayfa giriş animasyonu (`prefers-reduced-motion`)
+- [x] Toast otomatik kapanma (`toast_dismiss`)
+- [x] Odak halkası / modal tuzağı korunur
+
+### Faz 26 — Katalog tamamlığı ve ölçüm
+
+Kapı: API katalog + wasm ölçü + Atölye kapı turu. Kapı geçti.
+
+- [x] `API.md` yazar sözleşmesi + bilinçli yok listesi
+- [x] `GAPS.md` Faz 21+ bağ
+- [x] `studio.wasm` / hello ölçü notu (≈ 361 / 63 KiB)
+
+### Faz 27 — Yazar garantisi
+
+Kapı: quickstart “HTML/CSS öğrenmeden SaaS UI” kanıtı. Kapı geçti.
+
+- [x] Quickstart + yasak listesi (className, style string, ham HTML)
+- [x] Tel `nyx-ui 1` korunur
+
+### Bilinçli dışarı (21–27)
+
+Skia; yazar CSS/Tailwind; HTML şablon motoru; Flutter Material/Cupertino parity.
+
+## Katalog derinliği (Faz 28–35)
+
+Analiz kapısı: layout motoru, form/overlay katalog, liste ölçeği, semantik tema, DX/hot-ish, a11y. Skia ve serbest CSS dışarı.
+
+### Faz 28 — Layout v2
+
+Kapı: wrap/width/max/scroll/stack + host kırılım olayı. Kapı geçti.
+
+- [x] `wrap` / `width` / `max_width` / `scroll` token
+- [x] `stack` + `layer` (overlay yerleşim)
+- [x] Host `resize` → `breakpoint` olayı (`phone|tablet|desktop`)
+- [x] test + Atölye
+
+### Faz 29 — Form kontrolleri
+
+Kapı: switch, radio, aramalı seçim, tarih alanı HTML’siz. Kapı geçti.
+
+- [x] `toggle` (switch)
+- [x] `radio` / `radio_group`
+- [x] `search_choice` (filtreli select)
+- [x] `date_field` (ISO `YYYY-MM-DD`)
+- [x] test + Atölye
+
+### Faz 30 — Overlay sistemi
+
+Kapı: menu / popover / tooltip; Escape ve dış tık kapatır. Kapı geçti.
+
+- [x] `menu` / `menu_item`
+- [x] `popover`
+- [x] `tooltip`
+- [x] odak + dismiss; test + Atölye
+
+### Faz 31 — Liste ölçeği
+
+Kapı: büyük listeler sayfa API’si ile. Kapı geçti.
+
+- [x] `paged_list` (page, page_size, total)
+- [x] `page_controls` (önceki/sonraki)
+- [x] test + Atölye
+
+### Faz 32 — Semantik tema ve düğme
+
+Kapı: danger/success + button variant. Kapı geçti.
+
+- [x] `theme` accent genişlemesi veya `intent` token
+- [x] `button` variant: `primary|ghost|danger|success`
+- [x] CSS semantik renkler; test + Atölye
+
+### Faz 33 — Bileşen kalıpları ve hot-ish
+
+Kapı: yeniden kullanılabilir kalıp dokümanı + izleyerek yeniden derleme notu. Kapı geçti.
+
+- [x] `docs/ui/PATTERNS.md` (form kartı, master–detail, onay)
+- [x] REBUILD hot-ish + isteğe bağlı `H reload` köprü kancası
+- [x] `ui_kit.nox` yardımcıları (üretim)
+
+### Faz 34 — Erişilebilirlik
+
+Kapı: skip-link, canlı bölge, liste roving; CI notu. Kapı geçti.
+
+- [x] `skip_link`
+- [x] toast/notice canlı bölge politikası
+- [x] list_tile klavye turu
+
+### Faz 35 — Katalog, ölçü, yayın
+
+Kapı: API/GAPS/quickstart; studio ölçü; sürüm etiketi + kayıt. Kapı geçti.
+
+- [x] API + GAPS + studio
+- [x] Ölçü notu
+- [x] Paket sürümü + `noxc publish`
+
+### Bilinçli dışarı (28–35)
+
+Skia; virtualized canvas list; serbest CSS; HTML şablon; Flutter Material parity.

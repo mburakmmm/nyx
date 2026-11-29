@@ -1,0 +1,61 @@
+import nox.strings
+import nox.test
+import nyx.ui
+from nyx.ui import Node, UiError
+
+page: Node = nyx.ui.root()
+box: Node = nyx.ui.box(page, "b")
+nyx.ui.pad(box, "md")
+nyx.ui.gap(box, "sm")
+nyx.ui.align(box, "center")
+nyx.ui.justify(box, "between")
+nyx.ui.grow(box, 1)
+nyx.ui.surface(box, "elevated")
+nyx.ui.wrap(box, "wrap")
+nyx.ui.width(box, "md")
+nyx.ui.max_width(box, "lg")
+nyx.ui.scroll(box, 1)
+nox.test.assert_eq_str(box.text, "L:md,sm,center,between,1,elevated,wrap,md,lg,1", "layout pack")
+
+row: Node = nyx.ui.row(page, "r")
+nyx.ui.pad(row, "lg")
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(nox.strings.contains(wire, "L:md,sm,center,between,1,elevated,wrap,md,lg,1"), "wire box")
+nox.test.assert_true(nox.strings.contains(wire, "L:lg,0,start,start,0,plain,nowrap,fill,none,0"), "wire row")
+
+nyx.ui.copy(page, "sessiz", "muted", "c1")
+nyx.ui.copy(page, "vurgu", "emphasis", "c2")
+wire2: str = nyx.ui.render(page)
+nox.test.assert_true(nox.strings.contains(wire2, "N root/c1 copy c1 root - 1"), "copy muted")
+nox.test.assert_true(nox.strings.contains(wire2, "N root/c2 copy c2 root - 3"), "copy emphasis")
+
+bad: bool = False
+try:
+    nyx.ui.pad(box, "huge")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "pad reject")
+
+rail: Node = nyx.ui.nav_rail(page, "rail")
+nyx.ui.list_tile(rail, "Ev", "home", "home")
+bar: Node = nyx.ui.bottom_bar(page, "bar")
+nyx.ui.button(bar, "Bir", "one", "one")
+crumbs: Node = nyx.ui.breadcrumb(page, "bc")
+nyx.ui.crumb(crumbs, "Kök", "root_go", "cr0")
+nyx.ui.crumb(crumbs, "Alt", "child_go", "cr1")
+sp: Node = nyx.ui.split(page, "sp")
+nyx.ui.pad(sp, "sm")
+nyx.ui.text(sp, "sol", "left")
+nyx.ui.text(sp, "sağ", "right")
+nyx.ui.chip(page, "Seçili", "chip1", 1, "ch")
+nyx.ui.field_block(page, "Ad", "Ada", "name", "", "fb")
+wire3: str = nyx.ui.render(page)
+nox.test.assert_true(nox.strings.contains(wire3, "nav_rail"), "rail")
+nox.test.assert_true(nox.strings.contains(wire3, "bottom_bar"), "bottom")
+nox.test.assert_true(nox.strings.contains(wire3, "breadcrumb"), "bc")
+nox.test.assert_true(nox.strings.contains(wire3, " crumb "), "crumb kind")
+nox.test.assert_true(nox.strings.contains(wire3, "split"), "split")
+nox.test.assert_true(nox.strings.contains(wire3, "N root/ch chip ch root chip1 1"), "chip selected")
+nox.test.assert_true(nox.strings.contains(wire3, "root/fb"), "field_block")
+
+print("layout_test ok")

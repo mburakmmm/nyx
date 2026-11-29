@@ -65,6 +65,10 @@ def parse_event(line: str) -> Event:
         if len(name) == 0:
             raise UiError("yol boş")
         return Event("nav", name, "")
+    if kind == "breakpoint":
+        if name != "phone" and name != "tablet" and name != "desktop":
+            raise UiError("kırılım phone, tablet veya desktop olur")
+        return Event("breakpoint", name, "")
     raise UiError("bilinmeyen olay")
 
 def poll_event() -> Event:

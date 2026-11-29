@@ -2,21 +2,23 @@
 
 Blog örneğine UI admin eklendi (`examples/blog/ui/admin.*`, `blog_ui.nox`). Klasik HTML `/` durur; UI `/ui/admin.html`.
 
-Kaynak faz: **Faz 12**. Kapanış: **Faz 14** (`docs/ui/PLAN.md`). Geniş modern UI sırası Faz 15–20.
+Kaynak faz: **Faz 12**. Kapanış: **Faz 14**. Geniş modern UI: Faz 15–20. React-benzeri token: Faz 21–27. **Katalog derinliği: Faz 28–35.**
 
-## Faz 14’te kapananlar
+## Kapananlar
 
 1. ~~Sil düğmesi tabloda değil~~ → `action_cell`
 2. ~~Çok satırlı gövde~~ → `area`
-3. ~~Ortak sunucu iskeleti yok~~ → `ui_server.nox` (`blog_ui` kullanır)
+3. ~~Ortak sunucu iskeleti~~ → `ui_server.nox`
+4. ~~DX generate/REBUILD~~ → Faz 20
+5. ~~Layout/form/overlay/liste/tema/DX/a11y~~ → Faz 28–35
 
-## Açık kalanlar
+## Açık kalanlar (bilinçli / domain)
 
-4. **Köprü yolları.** Blog, `../ui-spike` ve `../../ui/styles` ile paket ağacına bağlı. → Faz 20 DX
-5. **Yetki modeli düz.** Tüm giriş yapmış kullanıcı tüm yazıları silebilir; sahip sütunu yok.
-6. **Wasm derlemesi ayrı adım.** `admin.wasm` elle `noxc build --asyncify` ister. → Faz 20
+6. **Yetki modeli düz (blog).** Sahip sütunu yok — UI fazı değil.
+7. **Skia / serbest CSS / Flutter Material parity** — bilinçli dışarı.
+8. **Tam sanal liste (canvas windowing)** — sayfalı liste yeterli; infinite virtualizer yok.
 
 ## Geri besleme
 
-- Faz 15+: kabuk, tema, gezinme, liste, görselleştirme (`PLAN.md`)
-- Faz 20: `nyx new ui`, CI blog UI dumanı
+- Faz 21–27: primitif + tasarım sistemi
+- Faz 28–35: layout v2, form, overlay, pager, intent, kalıplar, a11y, yayın

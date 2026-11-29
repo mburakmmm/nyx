@@ -2,18 +2,28 @@
 
 Tel `nyx.ui.wire_version()` ile `nyx-ui 1` olur. Paket sürümü `VERSION` dosyasındadır; ikisi aynı sayı değildir. Uyumsuz ilk satır `nyx ui protokolü uyumsuz` hatası verir. Yarım tel `nyx ui protokolü yarım` olur. Bozuk `N` satırı `N satırı bozuk` olur.
 
+## Yazar sözleşmesi
+
+Uygulama kodu **yalnız Nox** yazar. Ham HTML, CSS, `className`, style string ve `innerHTML` yoktur. Stil, kapalı token’larla (`pad`/`gap`/`align`/`theme`/`copy` rolleri/`surface`) köprüde uygulanır. Tel `nyx-ui 1`.
+
+**Bilinçli yok:** Skia; serbest CSS/Tailwind; HTML şablon motoru; Flutter Material/Cupertino parity.
+
 ## Katalog (`nyx.ui`)
 
 `root`, `frame`, `render`, `wire_version`, `frame_limit`, `reset_frames`, `UiError`, `Node`  
-Metin: `text`, `heading`, `label`, `error`, `notice`, `toast`, `badge`, `status`  
-Girdi: `field`, `secret`, `area`, `number`, `choice`, `option`, `check`, `file`  
-Düzen: `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `card`, `divider`, `spacer`  
-Liste: `list_view`, `list_tile`, `chip`, `skeleton`, `empty_state`  
-Gezinme UI: `tabs`, `tab`, `panel`, `modal`, `wizard`, `step`, `link`, `image`  
+Metin: `text`, `copy`, `heading`, `label`, `error`, `notice`, `toast`, `badge`, `status`, `tooltip`, `skip_link`  
+Girdi: `field`, `field_block`, `secret`, `area`, `number`, `choice`, `option`, `check`, `file`, `toggle`, `radio_group`, `radio`, `search_choice`, `date_field`  
+Düzen: `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `card`, `divider`, `spacer`, `pad`, `gap`, `align`, `justify`, `grow`, `surface`, `wrap`, `width`, `max_width`, `scroll`, `stack`, `layer`, `scroll_box`  
+Kabuk ek: `nav_rail`, `bottom_bar`, `breadcrumb`, `crumb`, `split`  
+Liste: `list_view`, `list_tile`, `chip`, `skeleton`, `empty_state`, `paged_list`, `page_controls`  
+Gezinme UI: `tabs`, `tab`, `panel`, `modal`, `wizard`, `step`, `link`, `image`, `menu`, `menu_item`, `popover`  
 Tablo: `sheet`, `line`, `head_cell`, `cell`, `action_cell`  
 Ölçü: `meter`, `bars`, `bar`, `sparkline`, `spark_point`, `series`, `series_point`  
-Rota: `history`, `navigate`, `replace_route`, `nav_state`, `stack_reset`, `stack_push`, `stack_back`, `stack_sync`, `stack_top`, `stack_depth`  
+Rota: `history`, `navigate`, `replace_route`, `nav_state`, `stack_reset`, `stack_push`, `stack_back`, `stack_sync`, `stack_top`, `stack_depth`, `request_reload`  
 Tema: `theme`, `theme_state`  
+Düğme: `button`, `button_intent` (`primary|ghost|danger|success`)  
+Kalıp: `nyx.ui_kit` (`form_card`, `master_detail`, `confirm_card`)  
+Olay ek: `breakpoint` (`phone|tablet|desktop`)
 
 `nyx.ui_session`: `Event`, `poll_event`, `parse_event`  
 `nyx.ui_net` / `nyx.ui_rpc` / `nyx.ui_server`: oturum, RPC, asset
@@ -79,13 +89,17 @@ Derleme: `noxc build --target wasm32-freestanding --asyncify <sayfa.nox> -o <say
 
 Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `area`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `list_view`, `list_tile`, `card`, `divider`, `spacer`, `link`, `image`, `tabs`, `tab`, `panel`, `modal`.
 
-Kabuk: `scaffold` + `app_bar` + `drawer` + `list_view`/`list_tile`. `link(parent, label, event, key)` tıklanır. `image(parent, src, alt, key)` — `src` yalnız göreli yol (`:` yok). Örnek: `examples/ui/shell.nox`.
+Kabuk: `scaffold` + `app_bar` + `drawer` + `list_view`/`list_tile`. `nav_rail`, `bottom_bar`, `breadcrumb`/`crumb`, `split` (master–detail). `link(parent, label, event, key)` tıklanır. `image(parent, src, alt, key)` — `src` yalnız göreli yol (`:` yok). Örnek: `examples/ui/shell.nox`, `studio.nox`.
+
+Layout token: `pad`/`gap` (`0|xs|sm|md|lg|xl`), `align` (`start|center|end|stretch`), `justify` (`start|center|end|between|around`), `grow(0|1)`, `surface` (`plain|surface|elevated|sunken`) — düğüm metninde `L:…` paketi; mount `data-nyx-*` basar. Serbest CSS yok.
+
+Tipografi: `copy(parent, value, role, key)` — `body|muted|caption|emphasis`.
 
 Tema: `theme(mode, density, tone)` — kip `system|light|dark`, yoğunluk `cozy|compact`, ton `forest|slate|ink`. Ham CSS yok; köprü `H theme …` satırını `data-nyx-*` olarak basar. `theme_state()` geçerli üçlüyü döner.
 
 Yığın: `stack_reset`, `stack_push`, `stack_back` (`H back` → `history.back`), `stack_sync`, `stack_top`, `stack_depth`. Sihirbaz: `wizard(parent, step, total, key)` + `step(parent, label, key)`. Modal açıkken Tab odak tuzağı; Escape kapatır. Örnek: `examples/ui/flow.nox`.
 
-Geri bildirim: `toast`, `badge`, `chip`, `skeleton` (0 boş / 1 yükleniyor / 2 hata), `empty_state`. Onay için `modal`. Örnek: `examples/ui/feed.nox`.
+Geri bildirim: `toast` (host ~3.2s sonra `click toast_dismiss`), `badge`, `chip(..., selected, key)` (`aria-pressed`), `skeleton` (0 boş / 1 yükleniyor / 2 hata), `empty_state`. `field_block(parent, caption, value, event, err, key)`. Onay için `modal`. Örnek: `examples/ui/feed.nox`, `studio.nox`.
 
 Görselleştirme (paketsiz): `sparkline` + `spark_point`; `series` + `series_point` (etiket + 0–100). Örnek: `examples/ui/charts.nox`.
 

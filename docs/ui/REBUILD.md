@@ -26,6 +26,8 @@ fswatch -o path/to/page.nox | xargs -n1 -I{} noxc build --target wasm32-freestan
 
 Statik sunucu ayrı terminalde (`python3 -m http.server` veya `noxc run examples/ui/server.nox`). Derleme bitince tarayıcıda yenilemek yeterlidir.
 
+İsteğe bağlı tam yenileme: Nox’tan `nyx.ui.request_reload()` → köprü `H reload` ile `location.reload()`.
+
 ## Şablon
 
 ```text

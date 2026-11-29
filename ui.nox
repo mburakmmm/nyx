@@ -70,6 +70,18 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "spark" or kind == "spark_point" or kind == "series" or kind == "series_point":
         return True
+    if kind == "nav_rail" or kind == "bottom_bar" or kind == "breadcrumb" or kind == "crumb" or kind == "split":
+        return True
+    if kind == "copy":
+        return True
+    if kind == "stack" or kind == "layer" or kind == "scroll":
+        return True
+    if kind == "toggle" or kind == "radios" or kind == "radio" or kind == "search" or kind == "date":
+        return True
+    if kind == "menu" or kind == "menu_item" or kind == "popover" or kind == "tooltip":
+        return True
+    if kind == "pager" or kind == "page_bar" or kind == "skip":
+        return True
     return False
 
 def _path_ok(path: str) -> bool:
@@ -124,6 +136,21 @@ def _attach(parent: Node, child: Node) -> None:
 def text(parent: Node, value: str, key: str) -> None:
     _attach(parent, Node("text", key, value, 0, ""))
 
+# role: body | muted | caption | emphasis — Nox font-family yazmaz.
+def copy(parent: Node, value: str, role: str, key: str) -> None:
+    level: int = 0
+    if role == "body":
+        level = 0
+    elif role == "muted":
+        level = 1
+    elif role == "caption":
+        level = 2
+    elif role == "emphasis":
+        level = 3
+    else:
+        raise UiError("metin rolü body, muted, caption veya emphasis olur")
+    _attach(parent, Node("copy", key, value, level, ""))
+
 def heading(parent: Node, value: str, level: int, key: str) -> None:
     if level < 1 or level > 6:
         raise UiError("başlık düzeyi 1 ile 6 arasında olmalı")
@@ -133,6 +160,23 @@ def button(parent: Node, label: str, event: str, key: str) -> None:
     if not _event_ok(event):
         raise UiError("olay kimliği yalnız harf, rakam, - ve _ olur")
     _attach(parent, Node("button", key, label, 0, event))
+
+# intent: primary | ghost | danger | success — level 0–3
+def button_intent(parent: Node, label: str, event: str, intent: str, key: str) -> None:
+    if not _event_ok(event):
+        raise UiError("olay kimliği yalnız harf, rakam, - ve _ olur")
+    level: int = 0
+    if intent == "primary":
+        level = 0
+    elif intent == "ghost":
+        level = 1
+    elif intent == "danger":
+        level = 2
+    elif intent == "success":
+        level = 3
+    else:
+        raise UiError("düğme intent primary, ghost, danger veya success olur")
+    _attach(parent, Node("button", key, label, level, event))
 
 def field(parent: Node, value: str, event: str, key: str) -> None:
     if len(event) == 0 or not _event_ok(event):
@@ -160,6 +204,137 @@ def notice(parent: Node, value: str, level: int, key: str) -> None:
         raise UiError("bildirim düzeyi 0 ile 3 arasında olmalı")
     _attach(parent, Node("notice", key, value, level, ""))
 
+def _space_ok(size: str) -> bool:
+    return size == "0" or size == "xs" or size == "sm" or size == "md" or size == "lg" or size == "xl"
+
+def _align_ok(value: str) -> bool:
+    return value == "start" or value == "center" or value == "end" or value == "stretch"
+
+def _justify_ok(value: str) -> bool:
+    return value == "start" or value == "center" or value == "end" or value == "between" or value == "around"
+
+def _surface_ok(value: str) -> bool:
+    return value == "plain" or value == "surface" or value == "elevated" or value == "sunken"
+
+def _layout_default() -> str:
+    return "L:0,0,start,start,0,plain,nowrap,fill,none,0"
+
+def _layout_parts(node: Node) -> list[str]:
+    raw: str = node.text
+    if len(raw) < 3 or not nox.strings.starts_with(raw, "L:"):
+        raw = _layout_default()
+    body: str = raw[2:len(raw)]
+    parts: list[str] = nox.strings.split(body, ",")
+    if len(parts) == 6:
+        parts.append("nowrap")
+        parts.append("fill")
+        parts.append("none")
+        parts.append("0")
+    if len(parts) != 10:
+        parts = nox.strings.split("0,0,start,start,0,plain,nowrap,fill,none,0", ",")
+    return parts
+
+def _set_layout(node: Node, parts: list[str]) -> None:
+    node.text = "L:" + parts[0] + "," + parts[1] + "," + parts[2] + "," + parts[3] + "," + parts[4] + "," + parts[5] + "," + parts[6] + "," + parts[7] + "," + parts[8] + "," + parts[9]
+
+def _can_layout(node: Node) -> bool:
+    k: str = node.kind
+    if k == "box" or k == "row" or k == "column" or k == "card" or k == "split":
+        return True
+    if k == "nav_rail" or k == "bottom_bar" or k == "stack" or k == "scroll" or k == "layer":
+        return True
+    return False
+
+def pad(node: Node, size: str) -> None:
+    if not _can_layout(node):
+        raise UiError("pad yalnız yerleşim düğümünde olur")
+    if not _space_ok(size):
+        raise UiError("pad 0, xs, sm, md, lg veya xl olur")
+    parts: list[str] = _layout_parts(node)
+    parts[0] = size
+    _set_layout(node, parts)
+
+def gap(node: Node, size: str) -> None:
+    if not _can_layout(node):
+        raise UiError("gap yalnız yerleşim düğümünde olur")
+    if not _space_ok(size):
+        raise UiError("gap 0, xs, sm, md, lg veya xl olur")
+    parts: list[str] = _layout_parts(node)
+    parts[1] = size
+    _set_layout(node, parts)
+
+def align(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("align yalnız yerleşim düğümünde olur")
+    if not _align_ok(value):
+        raise UiError("align start, center, end veya stretch olur")
+    parts: list[str] = _layout_parts(node)
+    parts[2] = value
+    _set_layout(node, parts)
+
+def justify(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("justify yalnız yerleşim düğümünde olur")
+    if not _justify_ok(value):
+        raise UiError("justify start, center, end, between veya around olur")
+    parts: list[str] = _layout_parts(node)
+    parts[3] = value
+    _set_layout(node, parts)
+
+def grow(node: Node, on: int) -> None:
+    if not _can_layout(node):
+        raise UiError("grow yalnız yerleşim düğümünde olur")
+    if on != 0 and on != 1:
+        raise UiError("grow 0 veya 1 olur")
+    parts: list[str] = _layout_parts(node)
+    parts[4] = str(on)
+    _set_layout(node, parts)
+
+def surface(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("surface yalnız yerleşim düğümünde olur")
+    if not _surface_ok(value):
+        raise UiError("surface plain, surface, elevated veya sunken olur")
+    parts: list[str] = _layout_parts(node)
+    parts[5] = value
+    _set_layout(node, parts)
+
+def wrap(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("wrap yalnız yerleşim düğümünde olur")
+    if value != "nowrap" and value != "wrap":
+        raise UiError("wrap nowrap veya wrap olur")
+    parts: list[str] = _layout_parts(node)
+    parts[6] = value
+    _set_layout(node, parts)
+
+def width(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("width yalnız yerleşim düğümünde olur")
+    if value != "fill" and value != "hug" and value != "xs" and value != "sm" and value != "md" and value != "lg" and value != "xl" and value != "full":
+        raise UiError("width fill, hug, xs–xl veya full olur")
+    parts: list[str] = _layout_parts(node)
+    parts[7] = value
+    _set_layout(node, parts)
+
+def max_width(node: Node, value: str) -> None:
+    if not _can_layout(node):
+        raise UiError("max_width yalnız yerleşim düğümünde olur")
+    if value != "none" and value != "sm" and value != "md" and value != "lg" and value != "xl":
+        raise UiError("max_width none veya sm–xl olur")
+    parts: list[str] = _layout_parts(node)
+    parts[8] = value
+    _set_layout(node, parts)
+
+def scroll(node: Node, on: int) -> None:
+    if not _can_layout(node):
+        raise UiError("scroll yalnız yerleşim düğümünde olur")
+    if on != 0 and on != 1:
+        raise UiError("scroll 0 veya 1 olur")
+    parts: list[str] = _layout_parts(node)
+    parts[9] = str(on)
+    _set_layout(node, parts)
+
 def box(parent: Node, key: str) -> Node:
     child: Node = Node("box", key, "", 0, "")
     _attach(parent, child)
@@ -175,6 +350,29 @@ def row(parent: Node, key: str) -> Node:
 
 def column(parent: Node, key: str) -> Node:
     return _layout(parent, "column", 0, key)
+
+def stack(parent: Node, key: str) -> Node:
+    return _layout(parent, "stack", 0, key)
+
+# slot: base | top | center | bottom
+def layer(parent: Node, slot: str, key: str) -> Node:
+    level: int = 0
+    if slot == "base":
+        level = 0
+    elif slot == "top":
+        level = 1
+    elif slot == "center":
+        level = 2
+    elif slot == "bottom":
+        level = 3
+    else:
+        raise UiError("layer slot base, top, center veya bottom olur")
+    return _layout(parent, "layer", level, key)
+
+def scroll_box(parent: Node, key: str) -> Node:
+    child: Node = _layout(parent, "scroll", 0, key)
+    scroll(child, 1)
+    return child
 
 def grid(parent: Node, columns: int, key: str) -> Node:
     if columns < 1 or columns > 12:
@@ -208,6 +406,23 @@ def list_tile(parent: Node, label: str, event: str, key: str) -> None:
 
 def card(parent: Node, key: str) -> Node:
     return _layout(parent, "card", 0, key)
+
+def nav_rail(parent: Node, key: str) -> Node:
+    return _layout(parent, "nav_rail", 0, key)
+
+def bottom_bar(parent: Node, key: str) -> Node:
+    return _layout(parent, "bottom_bar", 0, key)
+
+def breadcrumb(parent: Node, key: str) -> Node:
+    return _layout(parent, "breadcrumb", 0, key)
+
+def crumb(parent: Node, label: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("kırıntı olay kimliği boş veya geçersiz")
+    _attach(parent, Node("crumb", key, label, 0, event))
+
+def split(parent: Node, key: str) -> Node:
+    return _layout(parent, "split", 0, key)
 
 def divider(parent: Node, key: str) -> None:
     _attach(parent, Node("divider", key, "", 0, ""))
@@ -274,10 +489,114 @@ def toast(parent: Node, value: str, level: int, key: str) -> None:
 def badge(parent: Node, value: str, key: str) -> None:
     _attach(parent, Node("badge", key, value, 0, ""))
 
-def chip(parent: Node, label: str, event: str, key: str) -> None:
+# selected: 0 kapalı, 1 basılı (aria-pressed)
+def chip(parent: Node, label: str, event: str, selected: int, key: str) -> None:
     if len(event) == 0 or not _event_ok(event):
         raise UiError("chip olay kimliği boş veya geçersiz")
-    _attach(parent, Node("chip", key, label, 0, event))
+    if selected != 0 and selected != 1:
+        raise UiError("chip seçimi 0 veya 1 olur")
+    _attach(parent, Node("chip", key, label, selected, event))
+
+# label + field + isteğe bağlı hata; HTML birleşik alan.
+def field_block(parent: Node, caption: str, value: str, event: str, err: str, key: str) -> Node:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("alan olay kimliği boş veya geçersiz")
+    wrap: Node = column(parent, key)
+    gap(wrap, "xs")
+    label(wrap, caption, event, key + "_l")
+    field(wrap, value, event, key + "_f")
+    if len(err) > 0:
+        error(wrap, err, event, key + "_e")
+    return wrap
+
+def toggle(parent: Node, label: str, on: int, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("toggle olay kimliği boş veya geçersiz")
+    level: int = 0
+    if on != 0:
+        level = 1
+    _attach(parent, Node("toggle", key, label, level, event))
+
+def radio_group(parent: Node, key: str) -> Node:
+    return _layout(parent, "radios", 0, key)
+
+def radio(parent: Node, label: str, value: str, selected: int, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("radio olay kimliği boş veya geçersiz")
+    if len(value) == 0 or not _event_ok(value):
+        raise UiError("radio değeri geçersiz")
+    level: int = 0
+    if selected != 0:
+        level = 1
+    _attach(parent, Node("radio", key, value + "|" + label, level, event))
+
+# text: query + newline + selected value; children option()
+def search_choice(parent: Node, value: str, query: str, event: str, key: str) -> Node:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("arama seçim olay kimliği boş veya geçersiz")
+    child: Node = Node("search", key, query + "\n" + value, 0, event)
+    _attach(parent, child)
+    return child
+
+def date_field(parent: Node, value: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("tarih olay kimliği boş veya geçersiz")
+    _attach(parent, Node("date", key, value, 0, event))
+
+def menu(parent: Node, open: int, event: str, key: str) -> Node:
+    if not _event_ok(event):
+        raise UiError("menu olay kimliği geçersiz")
+    level: int = 0
+    if open != 0:
+        level = 1
+    child: Node = Node("menu", key, "", level, event)
+    _attach(parent, child)
+    return child
+
+def menu_item(parent: Node, label: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("menu_item olay kimliği boş veya geçersiz")
+    _attach(parent, Node("menu_item", key, label, 0, event))
+
+def popover(parent: Node, open: int, event: str, key: str) -> Node:
+    if not _event_ok(event):
+        raise UiError("popover olay kimliği geçersiz")
+    level: int = 0
+    if open != 0:
+        level = 1
+    child: Node = Node("popover", key, "", level, event)
+    _attach(parent, child)
+    return child
+
+def tooltip(parent: Node, value: str, key: str) -> None:
+    _attach(parent, Node("tooltip", key, value, 0, ""))
+
+# page 1-based; text packs page,size,total
+def paged_list(parent: Node, page: int, page_size: int, total: int, key: str) -> Node:
+    if page < 1:
+        raise UiError("sayfa 1 veya daha büyük olmalı")
+    if page_size < 1 or page_size > 100:
+        raise UiError("sayfa boyutu 1 ile 100 arasında olmalı")
+    if total < 0:
+        raise UiError("toplam negatif olamaz")
+    child: Node = Node("pager", key, str(page) + "," + str(page_size) + "," + str(total), 0, "")
+    _attach(parent, child)
+    return child
+
+def page_controls(parent: Node, page: int, page_size: int, total: int, prev_event: str, next_event: str, key: str) -> None:
+    if len(prev_event) == 0 or not _event_ok(prev_event):
+        raise UiError("prev olay kimliği geçersiz")
+    if len(next_event) == 0 or not _event_ok(next_event):
+        raise UiError("next olay kimliği geçersiz")
+    child: Node = Node("page_bar", key, str(page) + "," + str(page_size) + "," + str(total), 0, "")
+    _attach(parent, child)
+    button(child, "Önceki", prev_event, key + "_prev")
+    button(child, "Sonraki", next_event, key + "_next")
+
+def skip_link(parent: Node, label: str, target: str, key: str) -> None:
+    if len(target) == 0 or not _event_ok(target):
+        raise UiError("skip hedefi geçersiz")
+    _attach(parent, Node("skip", key, label, 0, target))
 
 # kind: 0 boş, 1 yükleniyor, 2 hata
 def skeleton(parent: Node, kind: int, message: str, key: str) -> None:
@@ -524,6 +843,17 @@ def _take_theme() -> str:
         return ""
     return "H theme " + _theme_mode + " " + _theme_density + " " + _theme_tone + "\n"
 
+_reload_req: int = 0
+
+def request_reload() -> None:
+    _reload_req = 1
+
+def _take_reload() -> str:
+    if _reload_req == 0:
+        return ""
+    _reload_req = 0
+    return "H reload\n"
+
 def _token(value: str) -> str:
     if len(value) == 0:
         return "-"
@@ -555,7 +885,7 @@ def frame(node: Node) -> None:
         print("yeniden çizim sınırı")
         raise UiError("yeniden çizim sınırı")
     body: str = render(node)
-    extra: str = _take_nav() + _take_theme()
+    extra: str = _take_nav() + _take_theme() + _take_reload()
     if len(extra) == 0:
         print(body)
         return

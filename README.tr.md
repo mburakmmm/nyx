@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için Rails kapsamlı, batteries-included web framework.**  
 Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…). Ergonomi hâlâ yaklaşıyor — aşağıdaki typed API’leri tercih edin.
 
-**Sürüm:** 0.30.20 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Sürüm:** 0.30.21 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
 İç importlar paket adı `nyx` (Nox ≥ 1.12.1: tüketicinin `requires[].alias`ı farklı olabilir).
 
 ---
@@ -24,7 +24,7 @@ Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.20"
+      "ref": "v0.30.21"
     }
   ]
 }
@@ -169,6 +169,11 @@ Argv ayrıştırması Rune `Command` / `CliApp`. Dosya üretimi Nox. Windows’t
 ---
 
 ## Sürüm notları
+
+### 0.30.21 — Nox 2.2.113 (1.0 değil)
+- **Nox ≥ 2.2.113**. HTTP/3 kapalı
+- UI Faz 28–35: layout v2, form, overlay, sayfalı liste, düğme intent, ui_kit, kırılım, skip-link
+- Tel `nyx-ui 1` kalır
 
 ### 0.30.20 — Nox 2.2.113 (1.0 değil)
 - **Nox ≥ 2.2.113**. HTTP/3 kapalı

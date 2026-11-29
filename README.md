@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.20 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.30.21 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.20"
+      "ref": "v0.30.21"
     }
   ]
 }
@@ -176,6 +176,11 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.30.21 — Nox 2.2.113 (not 1.0)
+- Requires **Nox ≥ 2.2.113**. HTTP/3 stays off
+- UI Faz 28–35: layout v2, form controls, overlays, paged lists, button intents, ui_kit, breakpoint, skip-link
+- Wire stays `nyx-ui 1`
 
 ### 0.30.20 — Nox 2.2.113 (not 1.0)
 - Requires **Nox ≥ 2.2.113**. HTTP/3 stays off

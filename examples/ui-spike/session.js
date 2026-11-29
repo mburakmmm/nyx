@@ -403,6 +403,7 @@ export class UiSession extends UiDriver {
     super((frame) => {
       session._applyHost(readHost(frame));
       patchTree(parent, frame, live);
+      session._afterPaint();
     }, onError, pageOrigin);
     session = this;
     this.parent = parent;
@@ -410,7 +411,23 @@ export class UiSession extends UiDriver {
     this.listeners = 0;
     this._history = false;
     this._onPop = null;
+    this._toastSig = "";
+    this._toastTimer = null;
+    this._pageMark = "";
+    this._bp = "";
+    this._onResize = null;
+
     this.onClick = (event) => {
+      const skip = event.target && event.target.closest ? event.target.closest(".nyx-skip") : null;
+      if (skip && this.parent.contains(skip)) {
+        event.preventDefault();
+        const focus = this.parent.querySelector(".nyx-scaffold > .nyx-column");
+        if (focus) {
+          if (!focus.hasAttribute("tabindex")) focus.setAttribute("tabindex", "-1");
+          focus.focus();
+        }
+        return;
+      }
       const button = event.target && event.target.closest ? event.target.closest("button[data-nyx-event]") : null;
       if (button && this.parent.contains(button)) {
         event.preventDefault();
@@ -418,7 +435,7 @@ export class UiSession extends UiDriver {
         if (name) this.send("click " + name);
         return;
       }
-      const modal = event.target && event.target.closest ? event.target.closest(".nyx-modal") : null;
+      const modal = event.target && event.target.closest ? event.target.closest(".nyx-modal, .nyx-menu, .nyx-popover") : null;
       if (modal && event.target === modal && this.parent.contains(modal)) {
         const name = modal.getAttribute("data-nyx-event");
         if (name) this.send("click " + name);
@@ -442,6 +459,12 @@ export class UiSession extends UiDriver {
       if (target.tagName === "SELECT") this.send("input " + name + " " + escapeField(target.value));
       if (target.tagName === "INPUT" && target.type === "checkbox") {
         this.send("input " + name + " " + (target.checked ? "1" : "0"));
+      }
+      if (target.tagName === "INPUT" && target.type === "radio") {
+        this.send("input " + name + " " + escapeField(target.value));
+      }
+      if (target.tagName === "INPUT" && target.type === "date") {
+        this.send("input " + name + " " + escapeField(target.value));
       }
       if (target.tagName === "INPUT" && target.type === "file") {
         const file = target.files && target.files[0] ? target.files[0] : null;
@@ -478,7 +501,7 @@ export class UiSession extends UiDriver {
         }
       }
       if (event.key === "Escape") {
-        const open = this.parent.querySelector(".nyx-modal:not([hidden])");
+        const open = this.parent.querySelector(".nyx-modal:not([hidden]), .nyx-menu:not([hidden]), .nyx-popover:not([hidden])");
         if (!open) return;
         const name = open.getAttribute("data-nyx-event");
         if (name) this.send("click " + name);
@@ -591,8 +614,29 @@ export class UiSession extends UiDriver {
       else if (command.startsWith("replace ")) this._writeRoute(command.slice(8), true);
       else if (command === "back") this._historyBack();
       else if (command.startsWith("theme ")) this._applyTheme(command.slice(6));
+      else if (command === "reload") {
+        if (typeof location !== "undefined") location.reload();
+      }
       i += 1;
     }
+  }
+
+  _emitBreakpoint() {
+    if (typeof window === "undefined") return;
+    const w = window.innerWidth || 0;
+    let bp = "desktop";
+    if (w <= 640) bp = "phone";
+    else if (w <= 960) bp = "tablet";
+    if (bp === this._bp) return;
+    this._bp = bp;
+    this.send("breakpoint " + bp);
+  }
+
+  _armResize() {
+    if (this._onResize || typeof window === "undefined") return;
+    this._onResize = () => this._emitBreakpoint();
+    window.addEventListener("resize", this._onResize);
+    this._emitBreakpoint();
   }
 
   _armHistory() {
@@ -633,7 +677,38 @@ export class UiSession extends UiDriver {
     if (parts[2]) root.dataset.nyxTone = parts[2];
   }
 
+  _afterPaint() {
+    if (typeof document === "undefined" || this.disposed) return;
+    this._armResize();
+    const col = this.parent.querySelector(".nyx-scaffold > .nyx-column");
+    if (col) {
+      const markEl = col.querySelector(":scope > .nyx-heading, :scope > .nyx-image + .nyx-heading");
+      const mark = markEl ? markEl.textContent : "";
+      if (mark !== this._pageMark) {
+        this._pageMark = mark;
+        col.classList.remove("nyx-enter");
+        void col.offsetWidth;
+        col.classList.add("nyx-enter");
+      }
+    }
+    const toast = this.parent.querySelector(".nyx-toast");
+    const sig = toast && toast.textContent ? toast.textContent : "";
+    if (sig.length > 0 && sig !== this._toastSig) {
+      this._toastSig = sig;
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => {
+        this._toastTimer = null;
+        if (!this.disposed) this.send("click toast_dismiss");
+      }, 3200);
+    }
+    if (sig.length === 0) this._toastSig = "";
+  }
+
   dispose() {
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
     const worker = this._worker;
     this._worker = null;
     if (worker) {
@@ -648,6 +723,7 @@ export class UiSession extends UiDriver {
       this.listeners = 0;
     }
     if (this._onPop && typeof window !== "undefined") window.removeEventListener("popstate", this._onPop);
+    if (this._onResize && typeof window !== "undefined") window.removeEventListener("resize", this._onResize);
     this.disposed = true;
     if (this._cancelFetch) this._cancelFetch();
     const waiter = this.waiters.shift();

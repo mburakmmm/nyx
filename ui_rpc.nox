@@ -174,6 +174,10 @@ def _file_for(target: str) -> str:
         return "examples/ui/charts.html"
     if path == "/ui/charts.wasm":
         return "examples/ui/charts.wasm"
+    if path == "/ui/studio.html":
+        return "examples/ui/studio.html"
+    if path == "/ui/studio.wasm":
+        return "examples/ui/studio.wasm"
     if path == "/ui/assets/mark.svg":
         return "ui/assets/mark.svg"
     if path == "/ui/spike/session.js":
@@ -420,6 +424,8 @@ def install(application: Application) -> None:
     application.router.get("/ui/feed.wasm", _serve_file)
     application.router.get("/ui/charts.html", _serve_file)
     application.router.get("/ui/charts.wasm", _serve_file)
+    application.router.get("/ui/studio.html", _serve_file)
+    application.router.get("/ui/studio.wasm", _serve_file)
     application.router.get("/ui/assets/mark.svg", _serve_file)
     application.router.get("/ui/spike/session.js", _serve_file)
     application.router.get("/ui/spike/mount.js", _serve_file)
