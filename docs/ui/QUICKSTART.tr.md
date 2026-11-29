@@ -1,6 +1,6 @@
 # Nyx UI — 5 dakikalık hızlı başlangıç
 
-**Gereksinim:** Nox ≥ **2.2.113**, freestanding WASM için `PATH` üzerinde Zig **0.16.0**, Nyx **≥ 0.30.19**.  
+**Gereksinim:** Nox ≥ **2.2.113**, freestanding WASM için `PATH` üzerinde Zig **0.16.0**, Nyx **≥ 0.30.20**.  
 **Tel:** `nyx-ui 1` (paket sürümü değildir).  
 Yazar yalnız **Nox** yazar. `examples/ui*` altındaki HTML/JS köprüdür; ilk sayfa için onu düzenlemezsiniz.
 

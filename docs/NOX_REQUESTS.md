@@ -1,6 +1,6 @@
 # Nox roadmap requests from Nyx
 #
-# Nyx 0.30.19+ Nox 2.2.113 kilidini kullanır (sürüm 1.0 değil).
+# Nyx 0.30.20+ Nox 2.2.113 kilidini kullanır (sürüm 1.0 değil).
 # 0.27–0.30.13 Nox 2.1.186 kilidini kullandı.
 # Önerilen pin: noxc **2.2.113**. `nox.json` adları `parse`/`dump` (1.171 `decode`/`encode*` kaldırdı, 2.0 korur).
 
