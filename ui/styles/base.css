@@ -163,6 +163,35 @@ body {
   margin: 0 0 var(--nyx-space);
 }
 
+.nyx-file {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--nyx-fg);
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-muted);
+  padding: 0.5rem;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-notice {
+  margin: 0 0 var(--nyx-space);
+  padding: 0.5rem 0.75rem;
+  background: var(--nyx-surface);
+  border: 1px solid var(--nyx-muted);
+}
+
+.nyx-notice[data-nyx-level="1"] {
+  border-color: var(--nyx-accent);
+}
+
+.nyx-notice[data-nyx-level="2"],
+.nyx-notice[data-nyx-level="3"] {
+  border-color: #8f1d1d;
+  color: #8f1d1d;
+}
+
 .nyx-tabs {
   display: flex;
   flex-wrap: wrap;

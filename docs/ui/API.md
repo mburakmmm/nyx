@@ -61,7 +61,9 @@ Derleme: `noxc build --target wasm32-freestanding --asyncify <sayfa.nox> -o <say
 
 ## Yerleşim ve form
 
-Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `number`, `choice`, `option`, `check`, `label`, `error`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
+Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
+
+`notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
 
 ```nox
 form: Node = nyx.ui.column(page, "form")
@@ -110,7 +112,9 @@ nyx.ui.bar(chart, "alfa", 24, "b1")
 
 `nyx.ui_net`: `get_session`, `post_rpc` — aynı köken. İstemci yalnız `http://nyx-ui.invalid/...` ister; host sayfa kökenine çevirir.
 
-Kayıtlı sunucu işlemleri: `session.login`, `session.logout`, `notes.list`, `notes.create`, `notes.delete`, `board.page`. Liste dışı ad `404` `kayitli degil`. `nyx.db` / `nyx.auth` istemci wasm grafiğinde yoktur.
+Kayıtlı sunucu işlemleri: `session.login`, `session.logout`, `notes.list`, `notes.create`, `notes.delete`, `board.page`, `files.list`, `files.upload`. Liste dışı ad `404` `kayitli degil`. `nyx.db` / `nyx.auth` istemci wasm grafiğinde yoktur.
+
+Dosya yükleme: `post_upload(csrf, generation, file_event)` → `POST /ui/upload`. Host seçilen dosyayı `content_b64` olarak ekler. Sunucu sınırı 64 KiB. Örnek: `examples/ui/forms.nox`.
 
 Kurulum sunucuda: `nyx.ui_rpc.install(application)`.
 

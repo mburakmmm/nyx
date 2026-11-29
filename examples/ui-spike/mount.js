@@ -157,15 +157,20 @@ function elementFor(node) {
     dialog.setAttribute("aria-modal", "true");
     return dialog;
   }
-  if (node.kind === "text" || node.kind === "label" || node.kind === "error") {
+  if (node.kind === "text" || node.kind === "label" || node.kind === "error" || node.kind === "notice") {
     const el = node.kind === "text" ? document.createElement("span") : document.createElement(node.kind === "label" ? "label" : "p");
     if (node.kind === "error") el.setAttribute("role", "alert");
+    if (node.kind === "notice") {
+      const alert = node.level >= 2;
+      el.setAttribute("role", alert ? "alert" : "status");
+      el.dataset.nyxLevel = String(node.level);
+    }
     return el;
   }
-  if (node.kind === "input" || node.kind === "secret" || node.kind === "number") {
+  if (node.kind === "input" || node.kind === "secret" || node.kind === "number" || node.kind === "file") {
     const input = document.createElement("input");
-    input.type = node.kind === "secret" ? "password" : node.kind === "number" ? "number" : "text";
-    input.autocomplete = "off";
+    input.type = node.kind === "secret" ? "password" : node.kind === "number" ? "number" : node.kind === "file" ? "file" : "text";
+    if (node.kind !== "file") input.autocomplete = "off";
     if (node.kind === "number") input.inputMode = "numeric";
     return input;
   }
@@ -245,6 +250,16 @@ function syncElement(el, node) {
     eventTarget.removeAttribute("data-nyx-event");
   } else {
     el.removeAttribute("data-nyx-event");
+  }
+  if (node.kind === "file") {
+    return;
+  }
+  if (node.kind === "notice") {
+    el.dataset.nyxLevel = String(node.level);
+    const alert = node.level >= 2;
+    el.setAttribute("role", alert ? "alert" : "status");
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
   }
   if (node.kind === "input" || node.kind === "secret" || node.kind === "number") {
     writeValue(el, node.text);

@@ -15,7 +15,7 @@ The shell imports the package bridge from `examples/ui-spike/session.js` and sty
 
 ## Own app outside this tree
 
-1. Pin Nyx ≥ `v0.30.15` in `nox.json`.
+1. Pin Nyx ≥ `v0.30.16` in `nox.json`.
 2. Keep a checkout (or package cache copy) of Nyx so `ui/styles` and `examples/ui-spike` are reachable by the static server, **or** serve UI through `examples/ui/server.nox` patterns in `docs/ui/DEPLOY.md`.
 3. Point your page `.nox` at `nyx.ui` / `nyx.ui_session` the same way as `page.nox`.
 

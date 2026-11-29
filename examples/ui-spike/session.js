@@ -66,10 +66,55 @@ function responseHeaders(response) {
   return encoder.encode(out);
 }
 
-async function sameOriginFetch(url, req, signal) {
+function bytesToBase64(bytes) {
+  let bin = "";
+  let i = 0;
+  while (i < bytes.length) {
+    bin += String.fromCharCode(bytes[i]);
+    i += 1;
+  }
+  return btoa(bin);
+}
+
+async function sameOriginFetch(url, req, signal, files) {
   const headers = headerLines(req.headers);
   const init = { method: req.method || "GET", headers, signal };
   if (req.hasBody && req.method !== "GET" && req.method !== "HEAD") init.body = req.body;
+  const target = new URL(url);
+  if (target.pathname === "/ui/upload" && req.method === "POST") {
+    const eventName = headers["X-Nyx-File-Event"] || headers["x-nyx-file-event"] || "";
+    const file = files && eventName ? files.get(eventName) : null;
+    if (!file) {
+      return {
+        id: req.id,
+        status: 400,
+        errorKind: -1,
+        headers: empty,
+        body: encoder.encode("{\"ok\":false,\"error\":\"dosya yok\",\"generation\":0}"),
+      };
+    }
+    if (file.size > 65536) {
+      return {
+        id: req.id,
+        status: 413,
+        errorKind: -1,
+        headers: empty,
+        body: encoder.encode("{\"ok\":false,\"error\":\"dosya buyuk\",\"generation\":0}"),
+      };
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let parsed = {};
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(req.body));
+    } catch {
+      parsed = {};
+    }
+    parsed.op = "files.upload";
+    parsed.name = file.name;
+    parsed.content_b64 = bytesToBase64(bytes);
+    init.body = encoder.encode(JSON.stringify(parsed));
+    headers["Content-Type"] = "application/json";
+  }
   if (typeof document !== "undefined") init.credentials = "same-origin";
   else {
     const cookie = cookieHeader();
@@ -178,6 +223,7 @@ export class UiDriver {
     this._openedOnce = false;
     this._worker = null;
     this.local = false;
+    this.files = new Map();
   }
 
   send(line) {
@@ -326,7 +372,7 @@ export class UiDriver {
             let winner;
             try {
               winner = await Promise.race([
-                sameOriginFetch(resolved.url, req, control.signal).then((result) => ({ kind: "http", result })),
+                sameOriginFetch(resolved.url, req, control.signal, this.files).then((result) => ({ kind: "http", result })),
                 aborted.then((flag) => ({ kind: flag })),
               ]);
             } catch (error) {
@@ -381,7 +427,7 @@ export class UiSession extends UiDriver {
     this.onInput = (event) => {
       const target = event.target;
       if (!target || !this.parent.contains(target) || target.tagName !== "INPUT") return;
-      if (target.type === "checkbox") return;
+      if (target.type === "checkbox" || target.type === "file") return;
       if (event.isComposing) return;
       const name = target.getAttribute("data-nyx-event");
       if (!name) return;
@@ -395,6 +441,13 @@ export class UiSession extends UiDriver {
       if (target.tagName === "SELECT") this.send("input " + name + " " + escapeField(target.value));
       if (target.tagName === "INPUT" && target.type === "checkbox") {
         this.send("input " + name + " " + (target.checked ? "1" : "0"));
+      }
+      if (target.tagName === "INPUT" && target.type === "file") {
+        const file = target.files && target.files[0] ? target.files[0] : null;
+        if (file) this.files.set(name, file);
+        else this.files.delete(name);
+        const label = file ? file.name : "";
+        this.send("input " + name + " " + escapeField(label));
       }
     };
     this.onKey = (event) => {

@@ -2,7 +2,7 @@
 
 Bu dosya **bugün ölçülmüş** sınırları tutar. Kapanmış isteklerin sürüm tablosu `docs/NOX_REQUESTS.md` içindedir. Tarihsel repro `docs/repro-p1c-c2/` 1.18.1’de kapandı; güncel bir hatanın repro’su değildir.
 
-**Doğrulama:** 29 Kasım 2026. Kaynak `nox-lang` **2.2.113**. Yayımlanmış en son kararlı etiket budur. Nyx **0.30.15**. CI resmi **v2.2.113** paketini kurar.
+**Doğrulama:** 29 Kasım 2026. Kaynak `nox-lang` **2.2.113**. Yayımlanmış en son kararlı etiket budur. Nyx **0.30.16**. CI resmi **v2.2.113** paketini kurar.
 
 Çalıştırma kanıtları `/tmp` altında tek seferlik programlardır; depoya alınmadı. Her birinin komutu ve görülen çıktı aşağıdadır. `nox.test.AssertionError` satırı stdlib `test.nox` içindeki `raise` satırıdır; test dosyasının satırı değildir.
 

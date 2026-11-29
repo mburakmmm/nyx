@@ -1,0 +1,33 @@
+import nox.test
+import nyx.ui
+from nyx.ui import UiError, Node
+
+page: Node = nyx.ui.root()
+nyx.ui.notice(page, "bilgi", 0, "info")
+nyx.ui.notice(page, "tamam", 1, "ok")
+nyx.ui.notice(page, "uyarı", 2, "warn")
+nyx.ui.notice(page, "hata", 3, "err")
+nyx.ui.file(page, "upload", "upload")
+wire: str = nyx.ui.render(page)
+print(wire)
+nox.test.assert_true(wire.find("N root/info notice info root - 0") > 0, "info")
+nox.test.assert_true(wire.find("N root/ok notice ok root - 1") > 0, "ok")
+nox.test.assert_true(wire.find("N root/warn notice warn root - 2") > 0, "warn")
+nox.test.assert_true(wire.find("N root/err notice err root - 3") > 0, "err")
+nox.test.assert_true(wire.find("T root/info bilgi") > 0, "info text")
+nox.test.assert_true(wire.find("N root/upload file upload root upload 0") > 0, "file")
+
+bad: bool = False
+try:
+    nyx.ui.notice(nyx.ui.root(), "x", 4, "bad")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "level")
+
+empty: bool = False
+try:
+    nyx.ui.file(nyx.ui.root(), "", "f")
+except UiError:
+    empty = True
+nox.test.assert_true(empty, "file event")
+print("notice_test ok")

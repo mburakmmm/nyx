@@ -48,6 +48,8 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "input" or kind == "secret" or kind == "number" or kind == "select" or kind == "option" or kind == "check":
         return True
+    if kind == "file" or kind == "notice":
+        return True
     if kind == "label" or kind == "error":
         return True
     if kind == "row" or kind == "column" or kind == "grid" or kind == "sidebar":
@@ -116,6 +118,17 @@ def secret(parent: Node, value: str, event: str, key: str) -> None:
     if len(event) == 0 or not _event_ok(event):
         raise UiError("girdi olay kimliği boş veya geçersiz")
     _attach(parent, Node("secret", key, value, 0, event))
+
+def file(parent: Node, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("dosya olay kimliği boş veya geçersiz")
+    _attach(parent, Node("file", key, "", 0, event))
+
+# level: 0 bilgi, 1 tamam, 2 uyarı, 3 hata
+def notice(parent: Node, value: str, level: int, key: str) -> None:
+    if level < 0 or level > 3:
+        raise UiError("bildirim düzeyi 0 ile 3 arasında olmalı")
+    _attach(parent, Node("notice", key, value, level, ""))
 
 def box(parent: Node, key: str) -> Node:
     child: Node = Node("box", key, "", 0, "")

@@ -1,0 +1,224 @@
+# Form kalıbı: çok alan, bildirim, dosya yükleme, yeniden deneme.
+# Yazar HTML/CSS/JS yazmaz.
+
+import nox.json
+import nox.strings
+import nyx.ui
+import nyx.ui_net
+import nyx.ui_session
+from nox.http import HttpResponse
+from nyx.ui import Node
+from nyx.ui_net import Note
+from nyx.ui_session import Event
+
+class FormState:
+    title: str
+    mail: str
+    count: str
+    login_name: str
+    login_pass: str
+    file_name: str
+    notice: str
+    notice_level: int
+    title_err: str
+    mail_err: str
+    count_err: str
+    csrf: str
+    user: str
+    gen: int
+    files: list[Note]
+    retry_upload: bool
+
+    def __init__(self: FormState) -> None:
+        self.title = ""
+        self.mail = ""
+        self.count = ""
+        self.login_name = ""
+        self.login_pass = ""
+        self.file_name = ""
+        self.notice = ""
+        self.notice_level = 0
+        self.title_err = ""
+        self.mail_err = ""
+        self.count_err = ""
+        self.csrf = ""
+        self.user = ""
+        self.gen = 0
+        self.files = []
+        self.retry_upload = False
+
+def view(state: FormState) -> Node:
+    page: Node = nyx.ui.root()
+    nyx.ui.heading(page, "Form", 1, "title")
+    if len(state.notice) > 0:
+        nyx.ui.notice(page, state.notice, state.notice_level, "note")
+    if len(state.user) == 0:
+        nyx.ui.text(page, "ada / ada-pass-9", "hint")
+        nyx.ui.label(page, "Kullanıcı", "login_name", "login_name_label")
+        nyx.ui.field(page, state.login_name, "login_name", "login_name")
+        nyx.ui.label(page, "Parola", "login_pass", "login_pass_label")
+        nyx.ui.secret(page, state.login_pass, "login_pass", "login_pass")
+        nyx.ui.button(page, "Giriş", "login", "login")
+        return page
+    nyx.ui.text(page, "Merhaba " + state.user, "who")
+    nyx.ui.label(page, "Başlık", "title", "title_label")
+    nyx.ui.field(page, state.title, "title", "title")
+    if len(state.title_err) > 0:
+        nyx.ui.error(page, state.title_err, "title", "title_err")
+    nyx.ui.label(page, "Posta", "mail", "mail_label")
+    nyx.ui.field(page, state.mail, "mail", "mail")
+    if len(state.mail_err) > 0:
+        nyx.ui.error(page, state.mail_err, "mail", "mail_err")
+    nyx.ui.label(page, "Adet", "count", "count_label")
+    nyx.ui.number(page, state.count, "count", "count")
+    if len(state.count_err) > 0:
+        nyx.ui.error(page, state.count_err, "count", "count_err")
+    nyx.ui.button(page, "Kaydet", "save", "save")
+    nyx.ui.label(page, "Dosya", "upload", "upload_label")
+    nyx.ui.file(page, "upload", "upload")
+    if len(state.file_name) > 0:
+        nyx.ui.text(page, state.file_name, "picked")
+    nyx.ui.button(page, "Yükle", "send_file", "send_file")
+    if state.retry_upload:
+        nyx.ui.button(page, "Yeniden dene", "retry_file", "retry_file")
+    i: int = 0
+    while i < len(state.files):
+        f: Note = state.files[i]
+        nyx.ui.text(page, f.body, "f" + str(f.id))
+        i = i + 1
+    nyx.ui.button(page, "Çıkış", "logout", "logout")
+    return page
+
+def clear_errors(state: FormState) -> None:
+    state.title_err = ""
+    state.mail_err = ""
+    state.count_err = ""
+
+def validate(state: FormState) -> bool:
+    clear_errors(state)
+    ok: bool = True
+    if len(state.title) == 0:
+        state.title_err = "başlık gerekli"
+        ok = False
+    if len(state.mail) == 0 or nox.strings.index_of(state.mail, "@") < 0:
+        state.mail_err = "posta gerekli"
+        ok = False
+    if len(state.count) == 0:
+        state.count_err = "adet gerekli"
+        ok = False
+    else:
+        i: int = 0
+        while i < len(state.count):
+            b: int = nox.strings.byte_at(state.count, i)
+            if b < 48 or b > 57:
+                state.count_err = "adet sayı olmalı"
+                ok = False
+                break
+            i = i + 1
+    return ok
+
+def apply_body(state: FormState, resp: HttpResponse) -> None:
+    state.csrf = nyx.ui_net.csrf_of(resp.body)
+    state.user = nyx.ui_net.user_of(resp.body)
+    g: int = nyx.ui_net.generation_of(resp.body)
+    if g >= 0:
+        state.gen = g
+    err: str = nyx.ui_net.error_of(resp.body)
+    if len(err) > 0:
+        state.notice = "hata: " + err
+        state.notice_level = 3
+    if nyx.ui_net.has_files(resp.body):
+        state.files = nyx.ui_net.files_of(resp.body)
+
+def boot(state: FormState) -> None:
+    resp: HttpResponse = nyx.ui_net.get_session()
+    apply_body(state, resp)
+    if len(state.user) > 0:
+        state.gen = state.gen + 1
+        listed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"files.list\",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, listed)
+
+def do_upload(state: FormState) -> None:
+    if len(state.file_name) == 0:
+        state.notice = "dosya seçin"
+        state.notice_level = 2
+        return
+    state.gen = state.gen + 1
+    resp: HttpResponse = nyx.ui_net.post_upload(state.csrf, state.gen, "upload")
+    err: str = nyx.ui_net.error_of(resp.body)
+    if resp.status == 0 or err == "ag":
+        state.notice = "ağ hatası"
+        state.notice_level = 3
+        state.retry_upload = True
+        return
+    apply_body(state, resp)
+    if resp.status >= 200 and resp.status < 300 and len(err) == 0:
+        state.notice = "dosya yüklendi"
+        state.notice_level = 1
+        state.retry_upload = False
+        state.file_name = ""
+    else:
+        if err == "ag":
+            state.retry_upload = True
+
+def apply(state: FormState, ev: Event) -> None:
+    if ev.kind == "input" and ev.name == "title":
+        state.title = ev.value
+    if ev.kind == "input" and ev.name == "mail":
+        state.mail = ev.value
+    if ev.kind == "input" and ev.name == "count":
+        state.count = ev.value
+    if ev.kind == "input" and ev.name == "upload":
+        state.file_name = ev.value
+        state.retry_upload = False
+    if ev.kind == "input" and ev.name == "login_name":
+        state.login_name = ev.value
+    if ev.kind == "input" and ev.name == "login_pass":
+        state.login_pass = ev.value
+    if ev.kind == "click" and ev.name == "login":
+        state.gen = state.gen + 1
+        body: str = "{\"op\":\"session.login\",\"name\":" + nox.json.dump_string(state.login_name) + ",\"password\":" + nox.json.dump_string(state.login_pass) + ",\"generation\":" + str(state.gen) + "}"
+        resp: HttpResponse = nyx.ui_net.post_rpc(body, state.csrf)
+        apply_body(state, resp)
+        if len(state.user) > 0:
+            state.login_name = ""
+            state.login_pass = ""
+            state.notice = "giriş tamam"
+            state.notice_level = 1
+            state.gen = state.gen + 1
+            listed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"files.list\",\"generation\":" + str(state.gen) + "}", state.csrf)
+            apply_body(state, listed)
+        return
+    if ev.kind == "click" and ev.name == "logout":
+        state.gen = state.gen + 1
+        resp2: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"session.logout\",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, resp2)
+        state.files = []
+        state.notice = ""
+        return
+    if ev.kind == "click" and ev.name == "save":
+        if not validate(state):
+            state.notice = "form hatalı"
+            state.notice_level = 2
+            return
+        state.notice = "kayıt hazır: " + state.title + " / " + state.count
+        state.notice_level = 1
+        return
+    if ev.kind == "click" and ev.name == "send_file":
+        do_upload(state)
+        return
+    if ev.kind == "click" and ev.name == "retry_file":
+        do_upload(state)
+        return
+
+def run() -> None:
+    state: FormState = FormState()
+    boot(state)
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

@@ -8,6 +8,7 @@ tests/.auth_compile/
 .nox/
 
 examples/ui/db/*.sqlite
+examples/ui/db/files/
 examples/ui/*.wasm
 examples/ui/*.ll
 examples/ui-spike/*.wasm

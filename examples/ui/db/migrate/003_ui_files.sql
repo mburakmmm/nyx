@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS ui_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT NOT NULL,
+    name TEXT NOT NULL,
+    stored TEXT NOT NULL,
+    size INTEGER NOT NULL
+);

@@ -194,7 +194,7 @@ Doğrulama, 16 Kasım 2026, bu makinede Node v26.13.0. `noxc run --target wasm32
 
 Kapı: mevcut Nyx testleri yeşil. Üretim paketi geliştirme bağımlılığı taşımaz. Protokol sürümü paket sürümünden ayrıdır. Uyumsuz istemci anlaşılır hata verir. Kapı geçti.
 
-Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.15`. Kayıt, CI yeşil olduktan sonra yapılır.
+Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.16`. Kayıt, CI yeşil olduktan sonra yapılır.
 
 - [x] Güvenlik notu, örnek deploy, CI’de WASM derlemesi ve tarayıcı
 - [x] Sürüm notu. Kayıt yayını beş iş yeşilken ve ayrıca istenince
@@ -241,11 +241,12 @@ Kapı: geliştirici tek Nox sayfayı belgedeki komutlarla derleyip tarayıcıda 
 
 ### Faz 10 — v1.1 yüzey
 
-Kapı: bildirim, dosya seçimi/yükleme UI’si ve eksik form kalıpları örnek + test ile.
+Kapı: bildirim, dosya seçimi/yükleme UI’si ve eksik form kalıpları örnek + test ile. Kapı geçti — paket `v0.30.16`.
 
-- [ ] Bildirim / toast yüzeyi
-- [ ] Dosya alanı ve güvenli yükleme yolu
-- [ ] Form kalıpları (çok alan, yeniden deneme)
+- [x] Bildirim / toast yüzeyi (`notice`)
+- [x] Dosya alanı ve güvenli yükleme yolu (`file`, `POST /ui/upload`, 64 KiB)
+- [x] Form kalıpları (çok alan, yeniden deneme) — `examples/ui/forms.nox`
+- [x] Commit, etiket, CI, kayıt (`v0.30.16`)
 
 ### Faz 11 — Sertleştirme
 

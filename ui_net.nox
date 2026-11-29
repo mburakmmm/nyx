@@ -122,3 +122,51 @@ def post_rpc(body: str, csrf: str) -> HttpResponse:
         return nox.http.request("POST", "http://nyx-ui.invalid/ui/rpc", body, headers, 0)
     except HttpError:
         return _failed("ag")
+
+# Host, X-Nyx-File-Event ile seçilen dosyayı gövdeye ekler. En fazla 64 KiB.
+def post_upload(csrf: str, generation: int, file_event: str) -> HttpResponse:
+    if len(file_event) == 0:
+        return _failed("dosya yok")
+    headers: dict[str, str] = {}
+    headers["Content-Type"] = "application/json"
+    headers["X-CSRF-Token"] = csrf
+    headers["X-Nyx-File-Event"] = file_event
+    body: str = "{\"op\":\"files.upload\",\"generation\":" + str(generation) + "}"
+    try:
+        return nox.http.request("POST", "http://nyx-ui.invalid/ui/upload", body, headers, 0)
+    except HttpError:
+        return _failed("ag")
+
+def has_files(body: str) -> bool:
+    try:
+        v: JsonValue = nox.json.parse(body)
+        f: JsonValue = nox.json.get_or_null(v, "files")
+        return nox.json.is_array(f)
+    except JsonError:
+        return False
+
+def files_of(body: str) -> list[Note]:
+    out: list[Note] = []
+    arr: JsonValue = nox.json.parse("[]")
+    try:
+        v: JsonValue = nox.json.parse(body)
+        arr = nox.json.get_or_null(v, "files")
+    except JsonError:
+        return out
+    if not nox.json.is_array(arr):
+        return out
+    i: int = 0
+    n: int = nox.json.array_len(arr)
+    while i < n:
+        item: JsonValue = nox.json.array_get(arr, i)
+        id: int = 0
+        text: str = ""
+        idv: JsonValue = nox.json.get_or_null(item, "id")
+        if nox.json.is_number(idv):
+            id = nox.json.as_int(idv)
+        nv: JsonValue = nox.json.get_or_null(item, "name")
+        if nox.json.is_string(nv):
+            text = nox.json.as_string(nv)
+        out.append(Note(id, text))
+        i = i + 1
+    return out

@@ -1,0 +1,79 @@
+import nox.test
+import nox.json
+import nox.strings
+import nyx.app
+import nyx.base64
+import nyx.config
+import nyx.testing
+import nyx.ui_net
+import nyx.ui_rpc
+from nox.http import HttpRequest, HttpResponse
+from nyx.app import Application
+from nyx.config import Config
+
+def setup(application: Application) -> None:
+    nyx.ui_rpc.install(application)
+
+cfg: Config = nyx.config.defaults("test")
+cfg.secret_key = "nyx-ui-notes-secret-key-32b!!"
+cfg.db_path = ":memory:"
+cfg.migrate_path = "examples/ui/db/migrate"
+cfg.jobs_db_path = ":memory:"
+cfg.csrf_enabled = True
+cfg.session_enabled = True
+cfg.rate_limit_enabled = False
+cfg.metrics_enabled = False
+cfg.secure_cookies = False
+cfg.log_requests = False
+
+application: Application = nyx.app.boot(cfg, setup)
+
+def cookie_of(resp: HttpResponse) -> str:
+    raw: str | None = nyx.testing.extract_set_cookie(resp)
+    if raw == None:
+        return ""
+    cut: int = nox.strings.index_of(raw, ";")
+    if cut < 0:
+        return raw
+    return raw[0:cut]
+
+def call(method: str, path: str, body: str, cookie: str, csrf: str) -> HttpResponse:
+    headers: dict[str, str] = {}
+    if len(cookie) > 0:
+        headers["Cookie"] = cookie
+    if len(csrf) > 0:
+        headers["X-CSRF-Token"] = csrf
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+    return nyx.app.dispatch(application, HttpRequest(method, path, body, headers, ""))
+
+opened: HttpResponse = call("GET", "/ui/session", "", "", "")
+cookie: str = cookie_of(opened)
+csrf: str = nyx.ui_net.csrf_of(opened.body)
+
+login: HttpResponse = call("POST", "/ui/rpc", "{\"op\":\"session.login\",\"name\":\"ada\",\"password\":\"ada-pass-9\",\"generation\":1}", cookie, csrf)
+nox.test.assert_eq_int(login.status, 200, "login")
+ada_cookie: str = cookie_of(login)
+ada_csrf: str = nyx.ui_net.csrf_of(login.body)
+
+payload: str = nyx.base64.encode("merhaba dosya")
+body: str = "{\"op\":\"files.upload\",\"name\":\"nota.txt\",\"content_b64\":" + nox.json.dump_string(payload) + ",\"generation\":2}"
+up: HttpResponse = call("POST", "/ui/upload", body, ada_cookie, ada_csrf)
+nox.test.assert_eq_int(up.status, 200, "upload")
+nox.test.assert_true(nyx.ui_net.has_files(up.body), "files key")
+files: list[nyx.ui_net.Note] = nyx.ui_net.files_of(up.body)
+nox.test.assert_eq_int(len(files), 1, "one file")
+nox.test.assert_eq_str(files[0].body, "nota.txt", "name")
+
+listed: HttpResponse = call("POST", "/ui/rpc", "{\"op\":\"files.list\",\"generation\":3}", ada_cookie, nyx.ui_net.csrf_of(up.body))
+nox.test.assert_eq_int(listed.status, 200, "list")
+nox.test.assert_eq_int(len(nyx.ui_net.files_of(listed.body)), 1, "listed")
+
+bare: HttpResponse = call("POST", "/ui/upload", "{\"op\":\"files.upload\",\"name\":\"x.txt\",\"content_b64\":\"YQ==\",\"generation\":4}", ada_cookie, "")
+nox.test.assert_eq_int(bare.status, 403, "csrf")
+
+huge: str = nyx.base64.encode(nox.strings.repeat("a", 70000))
+big: HttpResponse = call("POST", "/ui/upload", "{\"op\":\"files.upload\",\"name\":\"big.txt\",\"content_b64\":" + nox.json.dump_string(huge) + ",\"generation\":5}", ada_cookie, nyx.ui_net.csrf_of(listed.body))
+nox.test.assert_eq_int(big.status, 413, "too large")
+
+print("files_test ok")

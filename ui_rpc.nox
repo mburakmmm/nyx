@@ -5,18 +5,25 @@
 import nox.fs
 import nox.json
 import nox.strings
+import nyx.base64
 import nyx.csrf
 import nyx.ctrl
 import nyx.password
 import nyx.params
 import nyx.response
 import nyx.runtime
+import nyx.storage
 from nox.db import Row, Statement
 from nox.http import HttpResponse
 from nox.json import JsonError
 from nox.router import Context
 from nox.sqlite import Connection
 from nyx.app import Application
+from nyx.base64 import Base64Error
+from nyx.storage import StorageError
+
+_UPLOAD_MAX: int = 65536
+_STORAGE_ROOT: str = "examples/ui/db/files"
 
 def _ada_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$mfyH9ExxDTnVhBto5sUtTYqkNjah5EQomkz/WO9kPHc$wCOXhvlNlLMk59N1vSrCurC+p5t6uZKvMQDpza8HCPU"
@@ -69,7 +76,24 @@ def _notes_json(db: Connection, owner: str) -> str:
         i = i + 1
     return out + "]"
 
+def _files_json(db: Connection, owner: str) -> str:
+    stmt: Statement = db.prepare("SELECT id, name FROM ui_files WHERE owner = ? ORDER BY id")
+    stmt.bind_str(0, owner)
+    rows: list[Row] = stmt.query()
+    out: str = "["
+    i: int = 0
+    while i < len(rows):
+        row: Row = rows[i]
+        if i > 0:
+            out = out + ","
+        out = out + "{\"id\":" + str(row.get_int(0)) + ",\"name\":" + nox.json.dump_string(row.get_str(1)) + "}"
+        i = i + 1
+    return out + "]"
+
 def _envelope(secret: str, user: str, gen: int, notes: str, err: str) -> str:
+    return _envelope_files(secret, user, gen, notes, "", err)
+
+def _envelope_files(secret: str, user: str, gen: int, notes: str, files: str, err: str) -> str:
     csrf: str = nyx.csrf.token(secret)
     out: str = "{\"ok\":"
     if len(err) == 0:
@@ -81,6 +105,8 @@ def _envelope(secret: str, user: str, gen: int, notes: str, err: str) -> str:
     out = out + ",\"generation\":" + str(gen)
     if len(notes) > 0:
         out = out + ",\"notes\":" + notes
+    if len(files) > 0:
+        out = out + ",\"files\":" + files
     return out + "}"
 
 def _json(status: int, body: str) -> HttpResponse:
@@ -118,6 +144,10 @@ def _file_for(target: str) -> str:
         return "examples/ui/board.html"
     if path == "/ui/board.wasm":
         return "examples/ui/board.wasm"
+    if path == "/ui/forms.html":
+        return "examples/ui/forms.html"
+    if path == "/ui/forms.wasm":
+        return "examples/ui/forms.wasm"
     if path == "/ui/load.html":
         return "examples/ui/load.html"
     if path == "/ui/load.wasm":
@@ -259,6 +289,40 @@ def _board(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     packed: str = _envelope(secret, owner, gen, notes, "")
     return _json(200, _with_page(packed, total, page, size))
 
+def _upload(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    owner: str = _owner()
+    secret: str = application.config.secret_key
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
+    name: str = _field(v, "name")
+    payload: str = _field(v, "content_b64")
+    if len(name) == 0 or len(name) > 120 or len(payload) == 0:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    try:
+        raw: str = nyx.base64.decode(payload)
+    except Base64Error:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    if len(raw) == 0 or len(raw) > _UPLOAD_MAX:
+        return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
+    try:
+        key: str = nyx.storage.store_limited(_STORAGE_ROOT, name, raw, _UPLOAD_MAX, "application/octet-stream")
+    except StorageError:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    stmt: Statement = application.db.prepare("INSERT INTO ui_files (owner, name, stored, size) VALUES (?, ?, ?, ?)")
+    stmt.bind_str(0, owner)
+    stmt.bind_str(1, name)
+    stmt.bind_str(2, key)
+    stmt.bind_int(3, len(raw))
+    stmt.execute()
+    return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
+
+def _files_list(application: Application, gen: int) -> HttpResponse:
+    owner: str = _owner()
+    secret: str = application.config.secret_key
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
+    return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
+
 def _delete(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     owner: str = _owner()
     secret: str = application.config.secret_key
@@ -303,18 +367,27 @@ def _rpc(application: Application, ctx: Context) -> HttpResponse:
             return _delete(application, v, gen)
         if op == "board.page":
             return _board(application, v, gen)
+        if op == "files.list":
+            return _files_list(application, gen)
+        if op == "files.upload":
+            return _upload(application, v, gen)
         return _json(404, _envelope(secret, _owner(), gen, "", "kayitli degil"))
     except JsonError:
         return _json(400, _envelope(secret, _owner(), 0, "", "json degil"))
 
 def install(application: Application) -> None:
     _seed(application.db)
+    if not nox.fs.exists(_STORAGE_ROOT):
+        nox.fs.create_dir_all(_STORAGE_ROOT)
     application.router.get("/ui/session", _session_route(application))
     application.router.post("/ui/rpc", _rpc_route(application))
+    application.router.post("/ui/upload", _upload_route(application))
     application.router.get("/ui/notes.html", _serve_file)
     application.router.get("/ui/notes.wasm", _serve_file)
     application.router.get("/ui/board.html", _serve_file)
     application.router.get("/ui/board.wasm", _serve_file)
+    application.router.get("/ui/forms.html", _serve_file)
+    application.router.get("/ui/forms.wasm", _serve_file)
     application.router.get("/ui/load.html", _serve_file)
     application.router.get("/ui/load.wasm", _serve_file)
     application.router.get("/ui/threads.html", _serve_file)
@@ -334,4 +407,17 @@ def _session_route(application: Application) -> (Context) -> HttpResponse:
 def _rpc_route(application: Application) -> (Context) -> HttpResponse:
     def handler(ctx: Context) -> HttpResponse:
         return _rpc(application, ctx)
+    return handler
+
+def _upload_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        secret: str = application.config.secret_key
+        if len(ctx.request.body) > 200000:
+            return _json(413, _envelope_files(secret, _owner(), 0, "", "", "govde buyuk"))
+        try:
+            v: JsonValue = nox.json.parse(ctx.request.body)
+            gen: int = _gen(v)
+            return _upload(application, v, gen)
+        except JsonError:
+            return _json(400, _envelope_files(secret, _owner(), 0, "", "", "json degil"))
     return handler
