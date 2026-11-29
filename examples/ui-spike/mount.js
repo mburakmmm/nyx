@@ -209,14 +209,28 @@ function elementFor(node) {
     dialog.setAttribute("aria-modal", "true");
     return dialog;
   }
-  if (node.kind === "text" || node.kind === "label" || node.kind === "error" || node.kind === "notice") {
-    const el = node.kind === "text" ? document.createElement("span") : document.createElement(node.kind === "label" ? "label" : "p");
-    if (node.kind === "error") el.setAttribute("role", "alert");
-    if (node.kind === "notice") {
+  if (node.kind === "text" || node.kind === "label" || node.kind === "error" || node.kind === "notice" || node.kind === "toast" || node.kind === "badge" || node.kind === "empty") {
+    const el = node.kind === "text" || node.kind === "badge" ? document.createElement("span") : document.createElement(node.kind === "label" ? "label" : "p");
+    if (node.kind === "error" || node.kind === "toast") el.setAttribute("role", node.level >= 2 ? "alert" : "status");
+    if (node.kind === "notice" || node.kind === "toast") {
       const alert = node.level >= 2;
       el.setAttribute("role", alert ? "alert" : "status");
       el.dataset.nyxLevel = String(node.level);
     }
+    if (node.kind === "empty") el.setAttribute("role", "status");
+    return el;
+  }
+  if (node.kind === "chip") {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    return chip;
+  }
+  if (node.kind === "skeleton") {
+    const el = document.createElement("div");
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-busy", node.level === 1 ? "true" : "false");
+    const line = document.createElement("span");
+    el.append(line);
     return el;
   }
   if (node.kind === "area") {
@@ -319,11 +333,27 @@ function syncElement(el, node) {
   if (node.kind === "file") {
     return;
   }
-  if (node.kind === "notice") {
+  if (node.kind === "notice" || node.kind === "toast") {
     el.dataset.nyxLevel = String(node.level);
     const alert = node.level >= 2;
     el.setAttribute("role", alert ? "alert" : "status");
     if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "badge" || node.kind === "empty") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "chip") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "skeleton") {
+    el.dataset.nyxKindSkeleton = String(node.level);
+    el.setAttribute("aria-busy", node.level === 1 ? "true" : "false");
+    const line = el.querySelector("span");
+    const label = node.text.length > 0 ? node.text : (node.level === 1 ? "yükleniyor" : node.level === 2 ? "hata" : "boş");
+    if (line && line.textContent !== label) line.textContent = label;
     return;
   }
   if (node.kind === "input" || node.kind === "secret" || node.kind === "number" || node.kind === "area") {

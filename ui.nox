@@ -58,6 +58,8 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "divider" or kind == "spacer" or kind == "link" or kind == "image":
         return True
+    if kind == "toast" or kind == "badge" or kind == "chip" or kind == "skeleton" or kind == "empty":
+        return True
     if kind == "tabs" or kind == "tab" or kind == "panel" or kind == "modal":
         return True
     if kind == "wizard" or kind == "step":
@@ -260,6 +262,29 @@ def step(parent: Node, label: str, key: str) -> Node:
     child: Node = Node("step", key, label, 0, "")
     _attach(parent, child)
     return child
+
+# level: 0 bilgi, 1 tamam, 2 uyarı, 3 hata (notice ile aynı)
+def toast(parent: Node, value: str, level: int, key: str) -> None:
+    if level < 0 or level > 3:
+        raise UiError("toast düzeyi 0 ile 3 arasında olmalı")
+    _attach(parent, Node("toast", key, value, level, ""))
+
+def badge(parent: Node, value: str, key: str) -> None:
+    _attach(parent, Node("badge", key, value, 0, ""))
+
+def chip(parent: Node, label: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("chip olay kimliği boş veya geçersiz")
+    _attach(parent, Node("chip", key, label, 0, event))
+
+# kind: 0 boş, 1 yükleniyor, 2 hata
+def skeleton(parent: Node, kind: int, message: str, key: str) -> None:
+    if kind < 0 or kind > 2:
+        raise UiError("iskelet türü 0, 1 veya 2 olmalı")
+    _attach(parent, Node("skeleton", key, message, kind, ""))
+
+def empty_state(parent: Node, message: str, key: str) -> None:
+    _attach(parent, Node("empty", key, message, 0, ""))
 
 def number(parent: Node, value: str, event: str, key: str) -> None:
     if len(event) == 0 or not _event_ok(event):

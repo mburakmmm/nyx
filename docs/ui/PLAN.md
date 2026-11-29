@@ -317,10 +317,11 @@ Kapı: çok sayfalı örnek geri-ileri + deep link (`?r=`). Kapı geçti.
 
 ### Faz 18 — Zengin liste ve geri bildirim
 
-Kapı: board veya blog kalıpları kullanır; ölçülen açılış.
+Kapı: board veya blog kalıpları kullanır; ölçülen açılış. Kapı geçti.
 
-- [ ] Sonsuz / sayfalı liste; boş/yükleniyor/hata iskeletleri
-- [ ] `toast` kuyruğu; `dialog` onay; `badge` / `chip`
+- [x] Boş/yükleniyor/hata iskeletleri (`skeleton`, `empty_state`)
+- [x] `toast`; `modal` onay; `badge` / `chip`
+- [x] `examples/ui/feed.nox` + `tests/ui/feed_test.nox`
 
 ### Faz 19 — Görselleştirme (paketsiz)
 

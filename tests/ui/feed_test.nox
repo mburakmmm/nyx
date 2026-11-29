@@ -1,0 +1,25 @@
+import nox.test
+import nyx.ui
+from nyx.ui import UiError, Node
+
+page: Node = nyx.ui.root()
+nyx.ui.toast(page, "kaydedildi", 1, "t")
+nyx.ui.badge(page, "3", "b")
+nyx.ui.chip(page, "Filtre", "f1", "c")
+nyx.ui.skeleton(page, 1, "yükleniyor", "sk")
+nyx.ui.empty_state(page, "Kayıt yok", "e")
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(wire.find("N root/t toast t root - 1") > 0, "toast")
+nox.test.assert_true(wire.find("N root/b badge b root - 0") > 0, "badge")
+nox.test.assert_true(wire.find("N root/c chip c root f1 0") > 0, "chip")
+nox.test.assert_true(wire.find("N root/sk skeleton sk root - 1") > 0, "skeleton")
+nox.test.assert_true(wire.find("N root/e empty e root - 0") > 0, "empty")
+
+bad: bool = False
+try:
+    nyx.ui.toast(nyx.ui.root(), "x", 9, "z")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "toast level")
+
+print("feed_test ok")

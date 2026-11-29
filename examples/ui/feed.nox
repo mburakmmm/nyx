@@ -1,0 +1,120 @@
+# Liste durumları, toast, chip, badge, onay diyaloğu.
+# Derleme: noxc build --target wasm32-freestanding --asyncify examples/ui/feed.nox -o examples/ui/feed.wasm
+
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class Feed:
+    phase: str
+    filter: str
+    toast: str
+    toast_level: int
+    confirm: int
+    pending: str
+
+    def __init__(self: Feed) -> None:
+        self.phase = "ready"
+        self.filter = "all"
+        self.toast = ""
+        self.toast_level = 0
+        self.confirm = 0
+        self.pending = ""
+
+def view(state: Feed) -> Node:
+    page: Node = nyx.ui.root()
+    if len(state.toast) > 0:
+        nyx.ui.toast(page, state.toast, state.toast_level, "toast")
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    bar: Node = nyx.ui.app_bar(shell, "Akış", "bar")
+    nyx.ui.badge(bar, "beta", "count")
+    body: Node = nyx.ui.column(shell, "body")
+    nyx.ui.chip(body, "Tümü", "filter_all", "f_all")
+    nyx.ui.chip(body, "Okunan", "filter_read", "f_read")
+    nyx.ui.button(body, "Yükleniyor", "as_loading", "as_loading")
+    nyx.ui.button(body, "Boş", "as_empty", "as_empty")
+    nyx.ui.button(body, "Hata", "as_error", "as_error")
+    nyx.ui.button(body, "Dolu", "as_ready", "as_ready")
+    if state.phase == "loading":
+        nyx.ui.skeleton(body, 1, "yükleniyor", "sk")
+    if state.phase == "empty":
+        nyx.ui.empty_state(body, "Kayıt yok", "empty")
+        nyx.ui.button(body, "Örnek ekle", "seed", "seed")
+    if state.phase == "error":
+        nyx.ui.skeleton(body, 2, "ağ hatası", "err")
+        nyx.ui.button(body, "Yeniden dene", "as_ready", "retry")
+    if state.phase == "ready":
+        items: Node = nyx.ui.list_view(body, "items")
+        if state.filter == "all" or state.filter == "read":
+            nyx.ui.list_tile(items, "Merhaba dünya", "open_a", "a")
+        if state.filter == "all":
+            nyx.ui.list_tile(items, "Taslak not", "open_b", "b")
+        nyx.ui.button(body, "Sil seçili", "ask", "ask")
+    dialog: Node = nyx.ui.modal(page, state.confirm, "cancel", "dlg")
+    nyx.ui.heading(dialog, "Silinsin mi?", 3, "dh")
+    nyx.ui.text(dialog, state.pending, "dq")
+    nyx.ui.button(dialog, "İptal", "cancel", "cancel")
+    nyx.ui.button(dialog, "Sil", "delete", "delete")
+    return page
+
+def apply(state: Feed, ev: Event) -> None:
+    if ev.kind == "click" and ev.name == "as_loading":
+        state.phase = "loading"
+        state.toast = ""
+        return
+    if ev.kind == "click" and ev.name == "as_empty":
+        state.phase = "empty"
+        return
+    if ev.kind == "click" and ev.name == "as_error":
+        state.phase = "error"
+        state.toast = "liste alınamadı"
+        state.toast_level = 3
+        return
+    if ev.kind == "click" and ev.name == "as_ready":
+        state.phase = "ready"
+        state.toast = ""
+        return
+    if ev.kind == "click" and ev.name == "seed":
+        state.phase = "ready"
+        state.toast = "örnek eklendi"
+        state.toast_level = 1
+        return
+    if ev.kind == "click" and ev.name == "filter_all":
+        state.filter = "all"
+        return
+    if ev.kind == "click" and ev.name == "filter_read":
+        state.filter = "read"
+        return
+    if ev.kind == "click" and ev.name == "open_a":
+        state.toast = "açıldı: Merhaba"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "open_b":
+        state.toast = "açıldı: Taslak"
+        state.toast_level = 0
+        return
+    if ev.kind == "click" and ev.name == "ask":
+        state.pending = "Taslak not"
+        state.confirm = 1
+        return
+    if ev.kind == "click" and ev.name == "cancel":
+        state.confirm = 0
+        return
+    if ev.kind == "click" and ev.name == "delete":
+        state.confirm = 0
+        state.phase = "empty"
+        state.toast = "silindi"
+        state.toast_level = 2
+        return
+
+def run() -> None:
+    state: Feed = Feed()
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()
