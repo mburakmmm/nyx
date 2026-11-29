@@ -15,6 +15,9 @@ examples/ui-spike/*.wasm
 examples/ui-spike/*.ll
 templates/ui/*.wasm
 templates/ui/*.ll
+examples/blog/ui/*.wasm
+examples/blog/ui/*.ll
+examples/blog/db/*.sqlite
 
 benchmarks/results/
 benchmarks/fastify/node_modules/

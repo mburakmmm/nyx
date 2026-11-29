@@ -1,6 +1,8 @@
-# Nyx blog example — boot-once + typed attrs + AppContext
-# Requires Nox >= 2.1.186 (CI pin 2.1.186)
+# Nyx blog example — boot-once + typed attrs + AppContext + optional UI admin
+# Requires Nox >= 2.2.113 (CI pin 2.2.113)
 # Dev:  cd examples/blog && noxc fetch && NYX_ENV=development noxc run main.nox
+# UI:   noxc build --target wasm32-freestanding --asyncify ui/admin.nox -o ui/admin.wasm
+#       http://127.0.0.1:<port>/ui/admin.html  (ada / ada-pass-9)
 # Prod: noxc build --release main.nox && NYX_WORKERS=4 NOX_POOL_WORKERS=4 ./main
 
 import nox.http
@@ -16,12 +18,14 @@ import nyx.csrf
 import nyx.view
 import nyx.ctx
 import nyx.server
+import blog_ui
 from nyx.app import Application
 from nyx.config import Config
 from nyx.model import Record, Attributes
 from nyx.ctx import AppContext
 
 def setup(application: Application) -> None:
+    blog_ui.install(application)
     router: Router = application.router
     secret: str = application.config.secret_key
 

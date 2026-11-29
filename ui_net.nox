@@ -170,3 +170,51 @@ def files_of(body: str) -> list[Note]:
         out.append(Note(id, text))
         i = i + 1
     return out
+
+class Post:
+    id: int
+    title: str
+    body: str
+
+    def __init__(self: Post, id: int, title: str, body: str) -> None:
+        self.id = id
+        self.title = title
+        self.body = body
+
+def has_posts(body: str) -> bool:
+    try:
+        v: JsonValue = nox.json.parse(body)
+        p: JsonValue = nox.json.get_or_null(v, "posts")
+        return nox.json.is_array(p)
+    except JsonError:
+        return False
+
+def posts_of(body: str) -> list[Post]:
+    out: list[Post] = []
+    arr: JsonValue = nox.json.parse("[]")
+    try:
+        v: JsonValue = nox.json.parse(body)
+        arr = nox.json.get_or_null(v, "posts")
+    except JsonError:
+        return out
+    if not nox.json.is_array(arr):
+        return out
+    i: int = 0
+    n: int = nox.json.array_len(arr)
+    while i < n:
+        item: JsonValue = nox.json.array_get(arr, i)
+        id: int = 0
+        title: str = ""
+        body_text: str = ""
+        idv: JsonValue = nox.json.get_or_null(item, "id")
+        if nox.json.is_number(idv):
+            id = nox.json.as_int(idv)
+        tv: JsonValue = nox.json.get_or_null(item, "title")
+        if nox.json.is_string(tv):
+            title = nox.json.as_string(tv)
+        bv: JsonValue = nox.json.get_or_null(item, "body")
+        if nox.json.is_string(bv):
+            body_text = nox.json.as_string(bv)
+        out.append(Post(id, title, body_text))
+        i = i + 1
+    return out
