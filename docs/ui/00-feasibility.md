@@ -106,7 +106,7 @@ Bunlar [yayın sayfasında](https://noxlang.com/docs/tools/wasm/) durur. Bu turd
 | Playground hedefi | Düz freestanding, ağ kapalı | `compile-worker.js` `DENY` |
 | `fetch` | Yalnız `--asyncify` ve host verirsen | Sayfa ve `http_off` hatası |
 | `sleep` ile olaya dönme | Olmaz | `sleep_ms` senkron import |
-| Threads | Node’da `threads-ok`. Tarayıcıda yalıtık sayfa işçiyi açamadı | `threads.wasm` 56410 bayt. Faz 6, Faz 0 kararını bırakır |
+| Threads | Node + Chromium’da `threads-ok` (Nox `runNoxThreads` kalıbı, 29 Kas 2026, `noxc 2.2.113`) | `examples/ui-spike/thread-host.js` + COOP/COEP. Firefox bu turda denenmedi. Ürün yolu hâlâ Worker; threads opt-in |
 | İstemci SQLite | Çalışır, yaklaşık +700 KB | 766986 bayt |
 | Ham TCP, Postgres, MySQL tarayıcıda | Köprü ister | Sayfa. Bu turda sunucuya bağlanılmadı |
 | `serve_ws`, HTTP/2, `serve_multicore` wasm sunucusunda | Yok | Sayfanın `nox.http.serve` sınırları |

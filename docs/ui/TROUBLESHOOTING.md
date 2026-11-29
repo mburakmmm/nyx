@@ -10,7 +10,7 @@
 
 `prepare failed: no such table`: göç dosyası eksik veya yanlış yolda. Nox **2.2.113**’te `Connection.execute` birden fazla cümleyi sırayla çalıştırır; UI göçleri yine tek cümle dosya olarak kalır.
 
-Yalıtık threads sayfası `yüklenemedi` yazar. Bu, Faz 0 kararını değiştirmez. `COOP` kapalı sayfa işçide tek wasm tutar.
+Yalıtık threads sayfası (`/ui/threads.html`) COOP/COEP ister. Nox ADR-015: ana wasm iş parçacığı Worker’dır; sayfa `Atomics.wait` yapmaz; tüm Worker’ları sayfa açar (`probeThreads` / `runNoxThreads`). Chromium’da `kod 0 threads-ok` doğrulandı (29 Kas 2026). Firefox bu turda denenmedi. `COOP` kapalı ürün sayfaları işçide tek wasm tutar (`/ui/load.html`).
 
 Sayaç iki örnektir. Birindeki tıklama diğerinin sayısını değiştirmez.
 

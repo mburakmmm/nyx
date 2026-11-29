@@ -167,6 +167,12 @@ function elementFor(node) {
     }
     return el;
   }
+  if (node.kind === "area") {
+    const area = document.createElement("textarea");
+    area.rows = 4;
+    area.autocomplete = "off";
+    return area;
+  }
   if (node.kind === "input" || node.kind === "secret" || node.kind === "number" || node.kind === "file") {
     const input = document.createElement("input");
     input.type = node.kind === "secret" ? "password" : node.kind === "number" ? "number" : node.kind === "file" ? "file" : "text";
@@ -188,7 +194,14 @@ function elementFor(node) {
     const el = document.createElement("div");
     if (node.kind === "table") el.setAttribute("role", "table");
     if (node.kind === "tr") el.setAttribute("role", "row");
-    if (node.kind === "td") el.setAttribute("role", "cell");
+    if (node.kind === "td") {
+      el.setAttribute("role", "cell");
+      if (node.event.length > 0) {
+        const button = document.createElement("button");
+        button.type = "button";
+        el.append(button);
+      }
+    }
     if (node.kind === "bar") {
       const fill = document.createElement("span");
       el.append(fill);
@@ -243,7 +256,7 @@ function syncElement(el, node) {
   el.className = "nyx-" + node.kind;
   el.setAttribute("data-nyx-id", node.id);
   el.dataset.nyxKind = node.kind;
-  const eventTarget = node.kind === "check" ? el.querySelector("input") : node.kind === "th" ? el.querySelector("button") : el;
+  const eventTarget = node.kind === "check" ? el.querySelector("input") : (node.kind === "th" || (node.kind === "td" && node.event.length > 0)) ? el.querySelector("button") : el;
   if (node.kind !== "option" && node.kind !== "label" && node.kind !== "error" && node.event.length > 0) {
     eventTarget.setAttribute("data-nyx-event", node.event);
   } else if (eventTarget !== el) {
@@ -261,8 +274,13 @@ function syncElement(el, node) {
     if (el.textContent !== node.text) el.textContent = node.text;
     return;
   }
-  if (node.kind === "input" || node.kind === "secret" || node.kind === "number") {
+  if (node.kind === "input" || node.kind === "secret" || node.kind === "number" || node.kind === "area") {
     writeValue(el, node.text);
+    return;
+  }
+  if (node.kind === "td" && node.event.length > 0) {
+    const button = el.querySelector("button");
+    if (button && button.textContent !== node.text) button.textContent = node.text;
     return;
   }
   if (node.kind === "select") return;

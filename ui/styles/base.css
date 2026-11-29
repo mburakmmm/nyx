@@ -60,7 +60,8 @@ body {
 }
 
 .nyx-input,
-.nyx-secret {
+.nyx-secret,
+.nyx-area {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -70,6 +71,11 @@ body {
   border: 1px solid var(--nyx-muted);
   padding: 0.5rem;
   margin: 0 0 var(--nyx-space);
+}
+
+.nyx-area {
+  min-height: 6rem;
+  resize: vertical;
 }
 
 .nyx-shell {
@@ -237,7 +243,7 @@ body {
 
 .nyx-tr {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
   gap: 0.5rem;
   background: transparent;
   padding: 0.25rem 0;
@@ -252,11 +258,18 @@ body {
   overflow-wrap: anywhere;
 }
 
-.nyx-th button {
+.nyx-th button,
+.nyx-td button {
   font: inherit;
   color: var(--nyx-fg);
   background: transparent;
   padding: 0;
+}
+
+.nyx-td button {
+  color: #fffdf8;
+  background: var(--nyx-accent);
+  padding: 0.25rem 0.75rem;
 }
 
 .nyx-meter,

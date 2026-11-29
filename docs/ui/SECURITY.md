@@ -18,6 +18,6 @@ Yazarın ürettiği metin DOM’a `textContent` ile basılır. `innerHTML` kulla
 
 ## Başlıklar
 
-`COOP` ve `COEP` varsayılan sayfalarda yoktur. Yalnız `/ui/threads.html` bu iki başlığı ve `Cross-Origin-Resource-Policy: same-origin` değerini alır. Threads düşünce arayüz tek wasm iş parçacığında kalır. İşçi, DOM tutmaz.
+`COOP` ve `COEP` varsayılan sayfalarda yoktur. Yalnız `/ui/threads.html` bu iki başlığı ve `Cross-Origin-Resource-Policy: same-origin` değerini alır. Opt-in threads (Nox `runNoxThreads` kalıbı) Chromium’da doğrulandı; ürün sayfaları Worker’da tek wasm ile kalır. İşçi, DOM tutmaz.
 
 Örnek sunucudaki `nyx-ui-notes-secret-key-32b!!` geliştirme anahtarıdır. Üretimde `NYX_SECRET_KEY` bunun yerini alır. `examples/ui/db/*.sqlite` depoya girmez.

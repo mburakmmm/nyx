@@ -1,18 +1,22 @@
-# Nyx UI — Faz 12 boşluk listesi
+# Nyx UI — boşluk listesi
 
 Blog örneğine UI admin eklendi (`examples/blog/ui/admin.*`, `blog_ui.nox`). Klasik HTML `/` durur; UI `/ui/admin.html`.
 
-## Bulunan boşluklar
+Kaynak faz: **Faz 12**. Kapanış: **Faz 14** (`docs/ui/PLAN.md`). Geniş modern UI sırası Faz 15–20.
 
-1. **Sil düğmesi tabloda değil.** `button` satır hücresine konamıyor; olay kimliği `del_<id>` ile sayfa altına diziliyor.
-2. **Çok satırlı gövde.** `field` tek satır; `textarea` düğümü yok. Uzun yazı UX zayıf.
-3. **Blog RPC ayrı modül.** Paket `ui_rpc` not/deftere özel; uygulama kendi allowlist’ini yazıyor (`blog_ui.nox`). Ortak `nyx.ui_server` yok.
-4. **Köprü yolları.** Blog, `../ui-spike` ve `../../ui/styles` ile paket ağacına bağlı. Uygulama dışı kopyada kabuk yolları elle ayarlanmalı.
+## Faz 14’te kapananlar
+
+1. ~~Sil düğmesi tabloda değil~~ → `action_cell`
+2. ~~Çok satırlı gövde~~ → `area`
+3. ~~Ortak sunucu iskeleti yok~~ → `ui_server.nox` (`blog_ui` kullanır)
+
+## Açık kalanlar
+
+4. **Köprü yolları.** Blog, `../ui-spike` ve `../../ui/styles` ile paket ağacına bağlı. → Faz 20 DX
 5. **Yetki modeli düz.** Tüm giriş yapmış kullanıcı tüm yazıları silebilir; sahip sütunu yok.
-6. **Wasm derlemesi ayrı adım.** `admin.wasm` sunucudan önce elle `noxc build --asyncify` ister; hot path yok.
+6. **Wasm derlemesi ayrı adım.** `admin.wasm` elle `noxc build --asyncify` ister. → Faz 20
 
 ## Geri besleme
 
-- Faz 10: `textarea` düğümü, tablo içi eylem hücresi.
-- Faz 9/DX: `nyx new ui` veya şablona sunucu RPC iskeleti.
-- Faz 11: blog UI için duman testi (oturum + create) CI’ye eklenebilir.
+- Faz 15+: kabuk, tema, gezinme, liste, görselleştirme (`PLAN.md`)
+- Faz 20: `nyx new ui`, CI blog UI dumanı

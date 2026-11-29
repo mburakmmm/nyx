@@ -61,9 +61,9 @@ Derleme: `noxc build --target wasm32-freestanding --asyncify <sayfa.nox> -o <say
 
 ## Yerleşim ve form
 
-Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
+Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `area`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
 
-`notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
+`area(parent, value, event, key)` çok satırlı gövde (`textarea`). `notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
 
 ```nox
 form: Node = nyx.ui.column(page, "form")
@@ -92,7 +92,9 @@ nyx.ui.navigate("form")
 
 ## Veri
 
-`sheet`, `line`, `head_cell`, `cell`, `meter`, `status`, `bars`, `bar`. Çubuk düzeyi 0–100. Grafik paketi yoktur.
+`sheet`, `line`, `head_cell`, `cell`, `action_cell`, `meter`, `status`, `bars`, `bar`. `action_cell(parent, label, event, key)` satır içi düğme hücresidir. Çubuk düzeyi 0–100. Grafik paketi yoktur.
+
+Sunucu iskeleti: `nyx.ui_server` (`envelope`, `serve_mapped`, `mount_get` / `mount_post`). Uygulama RPC allowlist’ini kendi modülünde tutar.
 
 ```nox
 table: Node = nyx.ui.sheet(page, "notes")

@@ -1,15 +1,11 @@
 # Blog UI sunucu yüzü. HTML blog route'ları aynı süreçte kalır.
 # Hesap: ada / ada-pass-9 (wasm içinde yoktur).
 
-import nox.fs
 import nox.json
-import nox.strings
-import nyx.csrf
-import nyx.ctrl
 import nyx.password
 import nyx.params
-import nyx.response
 import nyx.runtime
+import nyx.ui_server
 from nox.db import Row, Statement
 from nox.http import HttpResponse
 from nox.json import JsonError
@@ -58,21 +54,13 @@ def _posts_json(db: Connection) -> str:
     return out + "]"
 
 def _envelope(secret: str, user: str, gen: int, posts: str, err: str) -> str:
-    csrf: str = nyx.csrf.token(secret)
-    out: str = "{\"ok\":"
-    if len(err) == 0:
-        out = out + "true"
-    else:
-        out = out + "false,\"error\":" + nox.json.dump_string(err)
-    out = out + ",\"user\":" + nox.json.dump_string(user)
-    out = out + ",\"csrf\":" + nox.json.dump_string(csrf)
-    out = out + ",\"generation\":" + str(gen)
+    extra: str = ""
     if len(posts) > 0:
-        out = out + ",\"posts\":" + posts
-    return out + "}"
+        extra = "\"posts\":" + posts
+    return nyx.ui_server.envelope(secret, user, gen, extra, err)
 
 def _json(status: int, body: str) -> HttpResponse:
-    return nyx.ctrl.json(status, body)
+    return nyx.ui_server.json_response(status, body)
 
 def _seed(db: Connection) -> None:
     rows: list[Row] = db.query("SELECT COUNT(*) FROM blog_users")
@@ -82,15 +70,6 @@ def _seed(db: Connection) -> None:
     stmt.bind_str(0, "ada")
     stmt.bind_str(1, _ada_hash())
     stmt.execute()
-
-def _ctype(path: str) -> str:
-    if nox.strings.ends_with(path, ".wasm"):
-        return "application/wasm"
-    if nox.strings.ends_with(path, ".js"):
-        return "text/javascript; charset=utf-8"
-    if nox.strings.ends_with(path, ".css"):
-        return "text/css; charset=utf-8"
-    return "text/html; charset=utf-8"
 
 def _file_for(target: str) -> str:
     path: str = nyx.params.path_only(target)
@@ -109,12 +88,7 @@ def _file_for(target: str) -> str:
     return ""
 
 def _serve_file(ctx: Context) -> HttpResponse:
-    path: str = _file_for(ctx.request.target)
-    if len(path) == 0 or not nox.fs.exists(path):
-        return _json(404, "{\"ok\":false,\"error\":\"dosya yok\"}")
-    headers: dict[str, str] = {}
-    headers["Content-Type"] = _ctype(path)
-    return HttpResponse(200, nox.fs.read_to_string(path), headers)
+    return nyx.ui_server.serve_mapped(ctx, _file_for(ctx.request.target), 0)
 
 def _session(application: Application, ctx: Context) -> HttpResponse:
     return _json(200, _envelope(application.config.secret_key, _owner(), -1, "", ""))
@@ -201,14 +175,14 @@ def _rpc(application: Application, ctx: Context) -> HttpResponse:
 
 def install(application: Application) -> None:
     _seed(application.db)
-    application.router.get("/ui/session", _session_route(application))
-    application.router.post("/ui/rpc", _rpc_route(application))
-    application.router.get("/ui/admin.html", _serve_file)
-    application.router.get("/ui/admin.wasm", _serve_file)
-    application.router.get("/ui/spike/session.js", _serve_file)
-    application.router.get("/ui/spike/mount.js", _serve_file)
-    application.router.get("/ui/spike/host.js", _serve_file)
-    application.router.get("/ui/styles/base.css", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/session", _session_route(application))
+    nyx.ui_server.mount_post(application, "/ui/rpc", _rpc_route(application))
+    nyx.ui_server.mount_get(application, "/ui/admin.html", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/admin.wasm", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/spike/session.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/spike/mount.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/spike/host.js", _serve_file)
+    nyx.ui_server.mount_get(application, "/ui/styles/base.css", _serve_file)
 
 def _session_route(application: Application) -> (Context) -> HttpResponse:
     def handler(ctx: Context) -> HttpResponse:

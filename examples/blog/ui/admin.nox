@@ -60,19 +60,20 @@ def view(state: Admin) -> Node:
     if len(state.title_err) > 0:
         nyx.ui.error(page, state.title_err, "title", "title_err")
     nyx.ui.label(page, "Gövde", "body", "body_label")
-    nyx.ui.field(page, state.body, "body", "body")
+    nyx.ui.area(page, state.body, "body", "body")
     nyx.ui.button(page, "Yayınla", "save", "save")
     table: Node = nyx.ui.sheet(page, "posts")
     hdr: Node = nyx.ui.line(table, "hdr")
     nyx.ui.head_cell(hdr, "ID", "noop", 0, "h_id")
     nyx.ui.head_cell(hdr, "Başlık", "noop", 0, "h_title")
+    nyx.ui.head_cell(hdr, "İşlem", "noop", 0, "h_act")
     i: int = 0
     while i < len(state.posts):
         p: Post = state.posts[i]
         row: Node = nyx.ui.line(table, "r" + str(p.id))
         nyx.ui.cell(row, str(p.id), "id")
         nyx.ui.cell(row, p.title, "title")
-        nyx.ui.button(page, "Sil " + str(p.id), "del_" + str(p.id), "d" + str(p.id))
+        nyx.ui.action_cell(row, "Sil", "del_" + str(p.id), "d" + str(p.id))
         i = i + 1
     nyx.ui.button(page, "Çıkış", "logout", "logout")
     return page

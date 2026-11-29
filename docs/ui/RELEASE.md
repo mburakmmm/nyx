@@ -6,7 +6,7 @@ Tel sürümü `nyx-ui 1` dir. Paket sürümünden ayrıdır. Uyumsuz kabuk `nyx 
 
 ## Bu ağaçta
 
-Merhaba, sayaç, form, oturumlu notlar, pano, bildirim, dosya yükleme ve işçide hesap vardır. Quickstart ve `templates/ui` iskeleti vardır. Grafik paketi yoktur. Threads tarayıcıda düştü ve şart değildir. `COOP`/`COEP` yalnız threads belgesindedir.
+Merhaba, sayaç, form, oturumlu notlar, pano, bildirim, dosya yükleme ve işçide hesap vardır. Quickstart ve `templates/ui` iskeleti vardır. Grafik paketi yoktur. Wasm threads opt-in’dir (Chromium + COOP/COEP); ürün yolu Worker’dır. `COOP`/`COEP` yalnız threads belgesindedir.
 
 ## Durum
 

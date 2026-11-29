@@ -15,14 +15,20 @@
     const out = document.querySelector("#out");
     const error = document.querySelector("#nyx-ui-error");
     try {
+      if (!crossOriginIsolated) throw new Error("crossOriginIsolated yok");
       const response = await fetch(new URL("./threads.wasm", import.meta.url));
       if (!response.ok) throw new Error("threads.wasm yok");
       const result = await probeThreads(await response.arrayBuffer());
       out.textContent = "kod " + result.code + " " + result.out.trim();
+      if (result.code === 0 && result.out.indexOf("threads-ok") >= 0) {
+        error.textContent = "";
+      } else {
+        error.textContent = "beklenmeyen çıktı";
+      }
     } catch (failure) {
       const message = String(failure && failure.message ? failure.message : failure);
       out.textContent = "threads düştü: " + message;
-      error.textContent = "Faz 0 kararı durur: tek iş parçacığı";
+      error.textContent = "Worker ürün yolu kalır; threads opt-in kırmızı";
     }
   </script>
 </body>

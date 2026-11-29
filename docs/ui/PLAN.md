@@ -214,7 +214,9 @@ Doğrulama, 16 Kasım 2026. `tests/ui/*.nox` geçti. `hello.wasm` `noxc build --
 
 ## Bilinçli olarak yok
 
-Aura, React, Vue, Svelte, JSX, zorunlu threads, istemciye veritabanı, sunucu WebSocket’i, ham HTML varsayılanı, sürükle-bırak editör, çevrimdışı sözü.
+Aura, React, Vue, Svelte, JSX, zorunlu threads, istemciye veritabanı, sunucu WebSocket’i, ham HTML varsayılanı, sürükle-bırak editör / sayfa kurucu, çevrimdışı-first PWA sözü, özel canvas oyun motoru, istemci grafik kütüphanesi.
+
+Mimari sabit (Faz 13+): Flutter Skia değil. Nox deklaratif ağaç → `nyx-ui` teli → vanilla JS DOM. Tel additive (`nyx-ui 1`); kırıcı değişiklik ayrı kapıda `nyx-ui 2`. Ağır iş ürün yolu DOM’suz JS Worker + tek wasm; `wasm32-freestanding-threads` opt-in ve COOP/COEP ister.
 
 ## Sonraki fazlar (v1 sonrası)
 
@@ -266,3 +268,67 @@ Kapı: blog veya admin panosu UI katmanıyla çalışır; bulunan boşluklar iss
 - [x] Yetki, CSRF, göç ve deploy yolu doğrulanır (`tests/blog_ui_test.nox`)
 - [x] Boşluk listesi (`docs/ui/GAPS.md`)
 - [x] Commit, etiket, CI, kayıt (`v0.30.19`)
+
+### Faz 13 — Threads yeniden doğrulama + Worker olgunluğu
+
+Kapı: Nox `runNoxThreads` modeliyle Chromium kanıtı yazılı; Firefox durumu not; ürün yolu net (Worker varsayılan, threads opt-in). Kapı geçti — kanıt 29 Kas 2026, `noxc 2.2.113`.
+
+- [x] Resmi Nox tarayıcı threads host kalıbı Nyx `thread-host` / `threads.html` ile hizalanır
+- [x] Chromium’da `kod 0 threads-ok` (`crossOriginIsolated`)
+- [x] Firefox threads notu feasibility’de (bu turda denenmedi)
+- [x] `load` Worker yolu ürün varsayılanı kalır; COOP/COEP yalnız threads belgesi
+- [x] `docs/ui/00-feasibility.md` + TROUBLESHOOTING güncellenir
+- [x] `examples/ui-spike/phase13-threads.mjs` (yerel/CI yardımcısı)
+
+### Faz 14 — Form/veri boşlukları (GAPS kapanışı)
+
+Kapı: `textarea`, tablo içi eylem, `nyx.ui_server` iskeleti; blog admin bunları kullanır; testler yeşil. Boşluk kaynağı: `docs/ui/GAPS.md`. Kapı geçti.
+
+- [x] `area` (`textarea`) düğümü + köprü + stil
+- [x] Tablo eylem hücresi (`action_cell` / olaylı `td`)
+- [x] `ui_server.nox` ortak oturum/RPC/asset iskeleti; `blog_ui` buna bağlanır
+- [x] Blog admin textarea + satır içi sil; `blog_ui_test` + form/board yeşil
+
+### Faz 15 — Bileşim ve kabuk
+
+Kapı: `examples/ui/shell.nox` tek Nox dosyasında masaüstü+mobil kabuk.
+
+- [ ] `scaffold`, `app_bar`, `drawer`, `list`+`list_tile`, `divider`, `spacer`, `card`
+- [ ] `link` / `image` (aynı köken veya allowlist; `textContent` güvenliği)
+- [ ] Örnek + test + stil
+
+### Faz 16 — Tema, hareket, yoğunluk
+
+Kapı: token değişince örnekler temayı değiştirir; a11y bozulmaz.
+
+- [ ] Nox’tan sınıf/ton seçimi (ham CSS yok)
+- [ ] Light/dark + yoğunluk
+- [ ] `prefers-reduced-motion` saygılı 2–3 yerleşik hareket
+
+### Faz 17 — Gezinme ve akış
+
+Kapı: çok sayfalı örnek geri-ileri + deep link (`?r=`).
+
+- [ ] Yığın / sekmeli uygulama gezinmesi (`navigate` üzerine)
+- [ ] `wizard` / adım formu; odak tuzağı kalıpları
+
+### Faz 18 — Zengin liste ve geri bildirim
+
+Kapı: board veya blog kalıpları kullanır; ölçülen açılış.
+
+- [ ] Sonsuz / sayfalı liste; boş/yükleniyor/hata iskeletleri
+- [ ] `toast` kuyruğu; `dialog` onay; `badge` / `chip`
+
+### Faz 19 — Görselleştirme (paketsiz)
+
+Kapı: pano örneği + boyut ölçümü; harici chart lib yok.
+
+- [ ] Eksen etiketli seri / sparkline (`bars`/`meter` genişlemesi, SVG/DOM)
+
+### Faz 20 — DX ve üretim yolu
+
+Kapı: quickstart 5 dk; geliştirici HTML yazmadan kabuk açar.
+
+- [ ] `nyx new ui` / şablon + wasm derleme yolu
+- [ ] Hot-ish yeniden derleme belgesi; CI blog UI dumanı
+- [ ] `docs/ui/API.md` tam katalog

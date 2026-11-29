@@ -15,6 +15,11 @@ menu: Node = nyx.ui.choice(fields, "inbox", "kind", "kind")
 nyx.ui.option(menu, "Gelen", "inbox", "inbox")
 nyx.ui.check(main, "Kabul", 1, "agree", "agree")
 nyx.ui.error(main, "başlık gerekli", "title", "title-error")
+nyx.ui.area(main, "çok\nsatır", "body", "body")
+sheet: Node = nyx.ui.sheet(main, "rows")
+row: Node = nyx.ui.line(sheet, "r1")
+nyx.ui.cell(row, "1", "id")
+nyx.ui.action_cell(row, "Sil", "del_1", "act")
 book: Node = nyx.ui.tabs(main, 1, "pages")
 nyx.ui.tab(book, "Metin", "tab0", "tab0")
 nyx.ui.panel(book, "text-panel")
@@ -32,6 +37,8 @@ nox.test.assert_true(wire.find("N root/shell/main/agree check agree root/shell/m
 nox.test.assert_true(wire.find("T root/shell/main/title-error başlık\\sgerekli") > 0, "error")
 nox.test.assert_true(wire.find("N root/shell/main/pages tabs pages root/shell/main - 1") > 0, "tabs")
 nox.test.assert_true(wire.find("N root/dialog modal dialog root close 0") > 0, "modal")
+nox.test.assert_true(wire.find("N root/shell/main/body area body root/shell/main body 0") > 0, "area")
+nox.test.assert_true(wire.find("N root/shell/main/rows/r1/act td act root/shell/main/rows/r1 del_1 1") > 0, "action_cell")
 
 wide: bool = False
 try:

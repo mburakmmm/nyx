@@ -1,0 +1,59 @@
+# nyx.ui_server — ortak UI oturum/RPC/asset iskeleti.
+# Uygulama allowlist'ini ve iş mantığını kendi modülünde tutar; bu dosya kabuk yardımcılarıdır.
+
+import nox.fs
+import nox.json
+import nox.strings
+import nyx.csrf
+import nyx.ctrl
+import nyx.params
+import nyx.response
+from nox.http import HttpResponse
+from nox.router import Context
+from nyx.app import Application
+
+def content_type(path: str) -> str:
+    if nox.strings.ends_with(path, ".wasm"):
+        return "application/wasm"
+    if nox.strings.ends_with(path, ".js"):
+        return "text/javascript; charset=utf-8"
+    if nox.strings.ends_with(path, ".css"):
+        return "text/css; charset=utf-8"
+    return "text/html; charset=utf-8"
+
+def json_response(status: int, body: str) -> HttpResponse:
+    return nyx.ctrl.json(status, body)
+
+def envelope(secret: str, user: str, gen: int, extra: str, err: str) -> str:
+    csrf: str = nyx.csrf.token(secret)
+    out: str = "{\"ok\":"
+    if len(err) == 0:
+        out = out + "true"
+    else:
+        out = out + "false,\"error\":" + nox.json.dump_string(err)
+    out = out + ",\"user\":" + nox.json.dump_string(user)
+    out = out + ",\"csrf\":" + nox.json.dump_string(csrf)
+    out = out + ",\"generation\":" + str(gen)
+    if len(extra) > 0:
+        out = out + "," + extra
+    return out + "}"
+
+def serve_mapped(ctx: Context, disk_path: str, isolate: int) -> HttpResponse:
+    if len(disk_path) == 0 or not nox.fs.exists(disk_path):
+        return json_response(404, "{\"ok\":false,\"error\":\"dosya yok\"}")
+    headers: dict[str, str] = {}
+    headers["Content-Type"] = content_type(disk_path)
+    resp: HttpResponse = HttpResponse(200, nox.fs.read_to_string(disk_path), headers)
+    if isolate != 0:
+        resp = nyx.response.with_header(resp, "Cross-Origin-Resource-Policy", "same-origin")
+        route: str = nyx.params.path_only(ctx.request.target)
+        if nox.strings.ends_with(route, ".html"):
+            opened: HttpResponse = nyx.response.with_header(resp, "Cross-Origin-Opener-Policy", "same-origin")
+            return nyx.response.with_header(opened, "Cross-Origin-Embedder-Policy", "require-corp")
+    return resp
+
+def mount_get(application: Application, route: str, handler: (Context) -> HttpResponse) -> None:
+    application.router.get(route, handler)
+
+def mount_post(application: Application, route: str, handler: (Context) -> HttpResponse) -> None:
+    application.router.post(route, handler)
