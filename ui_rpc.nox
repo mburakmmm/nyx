@@ -132,6 +132,8 @@ def _ctype(path: str) -> str:
         return "text/javascript; charset=utf-8"
     if nox.strings.ends_with(path, ".css"):
         return "text/css; charset=utf-8"
+    if nox.strings.ends_with(path, ".svg"):
+        return "image/svg+xml"
     return "text/html; charset=utf-8"
 
 def _file_for(target: str) -> str:
@@ -156,6 +158,12 @@ def _file_for(target: str) -> str:
         return "examples/ui/threads.html"
     if path == "/ui/threads.wasm":
         return "examples/ui/threads.wasm"
+    if path == "/ui/shell.html":
+        return "examples/ui/shell.html"
+    if path == "/ui/shell.wasm":
+        return "examples/ui/shell.wasm"
+    if path == "/ui/assets/mark.svg":
+        return "ui/assets/mark.svg"
     if path == "/ui/spike/session.js":
         return "examples/ui-spike/session.js"
     if path == "/ui/spike/mount.js":
@@ -392,6 +400,9 @@ def install(application: Application) -> None:
     application.router.get("/ui/load.wasm", _serve_file)
     application.router.get("/ui/threads.html", _serve_file)
     application.router.get("/ui/threads.wasm", _serve_file)
+    application.router.get("/ui/shell.html", _serve_file)
+    application.router.get("/ui/shell.wasm", _serve_file)
+    application.router.get("/ui/assets/mark.svg", _serve_file)
     application.router.get("/ui/spike/session.js", _serve_file)
     application.router.get("/ui/spike/mount.js", _serve_file)
     application.router.get("/ui/spike/host.js", _serve_file)

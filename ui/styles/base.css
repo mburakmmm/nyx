@@ -307,9 +307,128 @@ body {
   width: 100%;
 }
 
+#app:has(.nyx-scaffold) {
+  max-width: 64rem;
+  padding: 0;
+}
+
+.nyx-scaffold {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto 1fr;
+  min-height: 70vh;
+  gap: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.nyx-app_bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nyx-space);
+  background: var(--nyx-surface);
+  padding: var(--nyx-space);
+  border-bottom: 1px solid var(--nyx-muted);
+}
+
+.nyx-app_bar h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  flex: 1;
+}
+
+.nyx-drawer {
+  background: var(--nyx-surface);
+  padding: var(--nyx-space);
+  border-bottom: 1px solid var(--nyx-muted);
+}
+
+.nyx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  background: transparent;
+  padding: 0;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-tile,
+.nyx-link {
+  font: inherit;
+  text-align: left;
+  color: var(--nyx-fg);
+  background: transparent;
+  border: 0;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+  cursor: pointer;
+}
+
+.nyx-link {
+  color: var(--nyx-accent);
+  text-decoration: underline;
+  padding-left: 0.75rem;
+}
+
+.nyx-card {
+  background: var(--nyx-surface);
+  padding: var(--nyx-space);
+  margin: 0 0 var(--nyx-space);
+  border: 1px solid var(--nyx-muted);
+}
+
+.nyx-divider {
+  border: 0;
+  border-top: 1px solid var(--nyx-muted);
+  margin: var(--nyx-space) 0;
+}
+
+.nyx-spacer {
+  background: transparent;
+  padding: 0;
+}
+
+.nyx-image {
+  display: block;
+  max-width: 4rem;
+  height: auto;
+  margin: 0 0 var(--nyx-space);
+}
+
+.nyx-scaffold > .nyx-column {
+  padding: var(--nyx-space);
+}
+
+@media (min-width: 40.01rem) {
+  .nyx-scaffold {
+    grid-template-columns: 14rem 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .nyx-app_bar {
+    grid-column: 1 / -1;
+  }
+
+  .nyx-drawer {
+    grid-row: 2;
+    border-bottom: 0;
+    border-right: 1px solid var(--nyx-muted);
+  }
+
+  .nyx-drawer[hidden] {
+    display: block;
+  }
+
+  .nyx-scaffold > .nyx-column {
+    grid-row: 2;
+  }
+}
+
 @media (max-width: 40rem) {
   #app,
-  #app:has(.nyx-sidebar) {
+  #app:has(.nyx-sidebar),
+  #app:has(.nyx-scaffold) {
     max-width: none;
   }
 

@@ -19,6 +19,8 @@ def content_type(path: str) -> str:
         return "text/javascript; charset=utf-8"
     if nox.strings.ends_with(path, ".css"):
         return "text/css; charset=utf-8"
+    if nox.strings.ends_with(path, ".svg"):
+        return "image/svg+xml"
     return "text/html; charset=utf-8"
 
 def json_response(status: int, body: str) -> HttpResponse:

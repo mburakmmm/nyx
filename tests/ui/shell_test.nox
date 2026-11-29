@@ -1,0 +1,48 @@
+import nox.test
+import nyx.ui
+from nyx.ui import UiError, Node
+
+page: Node = nyx.ui.root()
+shell: Node = nyx.ui.scaffold(page, "shell")
+bar: Node = nyx.ui.app_bar(shell, "Başlık", "bar")
+nyx.ui.button(bar, "Menü", "menu", "menu")
+draw: Node = nyx.ui.drawer(shell, 1, "nav")
+menu: Node = nyx.ui.list_view(draw, "menu")
+nyx.ui.list_tile(menu, "Ev", "home", "home")
+nyx.ui.divider(draw, "div")
+nyx.ui.link(draw, "Bağ", "go", "go")
+body: Node = nyx.ui.column(shell, "body")
+card: Node = nyx.ui.card(body, "card")
+nyx.ui.text(card, "gövde", "t")
+nyx.ui.spacer(body, 2, "sp")
+nyx.ui.image(body, "/ui/assets/mark.svg", "işaret", "img")
+
+wire: str = nyx.ui.render(page)
+print(wire)
+nox.test.assert_true(wire.find("N root/shell scaffold shell root - 0") > 0, "scaffold")
+nox.test.assert_true(wire.find("N root/shell/bar app_bar bar root/shell - 0") > 0, "app_bar")
+nox.test.assert_true(wire.find("T root/shell/bar Başlık") > 0, "title")
+nox.test.assert_true(wire.find("N root/shell/nav drawer nav root/shell - 1") > 0, "drawer")
+nox.test.assert_true(wire.find("N root/shell/nav/menu list menu root/shell/nav - 0") > 0, "list")
+nox.test.assert_true(wire.find("N root/shell/nav/menu/home tile home root/shell/nav/menu home 0") > 0, "tile")
+nox.test.assert_true(wire.find("N root/shell/nav/div divider div root/shell/nav - 0") > 0, "divider")
+nox.test.assert_true(wire.find("N root/shell/nav/go link go root/shell/nav go 0") > 0, "link")
+nox.test.assert_true(wire.find("N root/shell/body/card card card root/shell/body - 0") > 0, "card")
+nox.test.assert_true(wire.find("N root/shell/body/sp spacer sp root/shell/body - 2") > 0, "spacer")
+nox.test.assert_true(wire.find("N root/shell/body/img image img root/shell/body /ui/assets/mark.svg 0") > 0, "image")
+
+bad: bool = False
+try:
+    nyx.ui.image(nyx.ui.root(), "https://evil.example/x.png", "x", "bad")
+except UiError:
+    bad = True
+nox.test.assert_true(bad, "reject scheme")
+
+gap: bool = False
+try:
+    nyx.ui.spacer(nyx.ui.root(), 25, "big")
+except UiError:
+    gap = True
+nox.test.assert_true(gap, "spacer bound")
+
+print("shell_test ok")

@@ -291,11 +291,11 @@ Kapı: `textarea`, tablo içi eylem, `nyx.ui_server` iskeleti; blog admin bunlar
 
 ### Faz 15 — Bileşim ve kabuk
 
-Kapı: `examples/ui/shell.nox` tek Nox dosyasında masaüstü+mobil kabuk.
+Kapı: `examples/ui/shell.nox` tek Nox dosyasında masaüstü+mobil kabuk. Kapı geçti.
 
-- [ ] `scaffold`, `app_bar`, `drawer`, `list`+`list_tile`, `divider`, `spacer`, `card`
-- [ ] `link` / `image` (aynı köken veya allowlist; `textContent` güvenliği)
-- [ ] Örnek + test + stil
+- [x] `scaffold`, `app_bar`, `drawer`, `list_view`+`list_tile`, `divider`, `spacer`, `card`
+- [x] `link` / `image` (göreli yol; `textContent` / `alt` güvenliği)
+- [x] Örnek + test + stil (`tests/ui/shell_test.nox`, `ui/assets/mark.svg`)
 
 ### Faz 16 — Tema, hareket, yoğunluk
 

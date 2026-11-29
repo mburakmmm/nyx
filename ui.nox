@@ -54,6 +54,10 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "row" or kind == "column" or kind == "grid" or kind == "sidebar":
         return True
+    if kind == "scaffold" or kind == "app_bar" or kind == "drawer" or kind == "list" or kind == "tile" or kind == "card":
+        return True
+    if kind == "divider" or kind == "spacer" or kind == "link" or kind == "image":
+        return True
     if kind == "tabs" or kind == "tab" or kind == "panel" or kind == "modal":
         return True
     if kind == "table" or kind == "tr" or kind == "th" or kind == "td":
@@ -61,6 +65,21 @@ def _kind_ok(kind: str) -> bool:
     if kind == "meter" or kind == "status" or kind == "bars" or kind == "bar":
         return True
     return False
+
+def _path_ok(path: str) -> bool:
+    if len(path) == 0:
+        return False
+    i: int = 0
+    n: int = len(path)
+    while i < n:
+        b: int = nox.strings.byte_at(path, i)
+        digit: bool = b >= 48 and b <= 57
+        upper: bool = b >= 65 and b <= 90
+        lower: bool = b >= 97 and b <= 122
+        if not (digit or upper or lower or b == 45 or b == 95 or b == 46 or b == 47):
+            return False
+        i = i + 1
+    return True
 
 def _event_ok(name: str) -> bool:
     if len(name) == 0:
@@ -158,6 +177,49 @@ def grid(parent: Node, columns: int, key: str) -> Node:
 
 def sidebar(parent: Node, key: str) -> Node:
     return _layout(parent, "sidebar", 0, key)
+
+def scaffold(parent: Node, key: str) -> Node:
+    return _layout(parent, "scaffold", 0, key)
+
+def app_bar(parent: Node, title: str, key: str) -> Node:
+    child: Node = Node("app_bar", key, title, 0, "")
+    _attach(parent, child)
+    return child
+
+def drawer(parent: Node, open: int, key: str) -> Node:
+    level: int = 0
+    if open != 0:
+        level = 1
+    return _layout(parent, "drawer", level, key)
+
+def list_view(parent: Node, key: str) -> Node:
+    return _layout(parent, "list", 0, key)
+
+def list_tile(parent: Node, label: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("satır olay kimliği boş veya geçersiz")
+    _attach(parent, Node("tile", key, label, 0, event))
+
+def card(parent: Node, key: str) -> Node:
+    return _layout(parent, "card", 0, key)
+
+def divider(parent: Node, key: str) -> None:
+    _attach(parent, Node("divider", key, "", 0, ""))
+
+def spacer(parent: Node, size: int, key: str) -> None:
+    if size < 0 or size > 24:
+        raise UiError("boşluk 0 ile 24 arasında olmalı")
+    _attach(parent, Node("spacer", key, "", size, ""))
+
+def link(parent: Node, label: str, event: str, key: str) -> None:
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("bağlantı olay kimliği boş veya geçersiz")
+    _attach(parent, Node("link", key, label, 0, event))
+
+def image(parent: Node, src: str, alt: str, key: str) -> None:
+    if not _path_ok(src):
+        raise UiError("görsel yolu yalnız göreli yol olur")
+    _attach(parent, Node("image", key, alt, 0, src))
 
 def tabs(parent: Node, selected: int, key: str) -> Node:
     if selected < 0:

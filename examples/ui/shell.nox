@@ -1,0 +1,82 @@
+# Kabuk: scaffold, app_bar, drawer, list, card, link, image.
+# Yazar HTML/CSS/JS yazmaz.
+# Derleme: noxc build --target wasm32-freestanding --asyncify examples/ui/shell.nox -o examples/ui/shell.wasm
+
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class Shell:
+    route: str
+    drawer: int
+
+    def __init__(self: Shell) -> None:
+        self.route = "home"
+        self.drawer = 1
+
+def view(state: Shell) -> Node:
+    page: Node = nyx.ui.root()
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    bar: Node = nyx.ui.app_bar(shell, "Nyx Kabuk", "bar")
+    nyx.ui.button(bar, "Menü", "menu", "menu")
+    draw: Node = nyx.ui.drawer(shell, state.drawer, "nav")
+    menu: Node = nyx.ui.list_view(draw, "menu")
+    nyx.ui.list_tile(menu, "Ev", "home", "home")
+    nyx.ui.list_tile(menu, "Kartlar", "cards", "cards")
+    nyx.ui.list_tile(menu, "Hakkında", "about", "about")
+    nyx.ui.divider(draw, "div")
+    nyx.ui.link(draw, "Notlar", "notes_link", "notes_link")
+    body: Node = nyx.ui.column(shell, "body")
+    if state.route == "home":
+        nyx.ui.heading(body, "Ev", 2, "h")
+        nyx.ui.text(body, "Tek Nox dosyasında masaüstü ve mobil kabuk.", "lead")
+        nyx.ui.image(body, "/ui/assets/mark.svg", "Nyx işareti", "mark")
+        nyx.ui.spacer(body, 1, "sp")
+        nyx.ui.status(body, "route home", "st")
+    if state.route == "cards":
+        nyx.ui.heading(body, "Kartlar", 2, "h")
+        card: Node = nyx.ui.card(body, "c1")
+        nyx.ui.heading(card, "Birincil", 3, "c1h")
+        nyx.ui.text(card, "Etkileşim kabı olarak kart.", "c1t")
+        nyx.ui.button(card, "Tamam", "ok", "ok")
+        card2: Node = nyx.ui.card(body, "c2")
+        nyx.ui.text(card2, "İkinci kart gövdesi.", "c2t")
+    if state.route == "about":
+        nyx.ui.heading(body, "Hakkında", 2, "h")
+        nyx.ui.text(body, "Görsel yolu yalnız göreli; bağlantı olay kimliği taşır.", "about")
+    return page
+
+def apply(state: Shell, ev: Event) -> None:
+    if ev.kind == "click" and ev.name == "menu":
+        if state.drawer == 0:
+            state.drawer = 1
+        else:
+            state.drawer = 0
+        return
+    if ev.kind == "click" and (ev.name == "home" or ev.name == "cards" or ev.name == "about"):
+        state.route = ev.name
+        nyx.ui.navigate(ev.name)
+        return
+    if ev.kind == "click" and ev.name == "notes_link":
+        state.route = "about"
+        return
+    if ev.kind == "click" and ev.name == "ok":
+        state.route = "home"
+        return
+    if ev.kind == "nav":
+        if ev.name == "home" or ev.name == "cards" or ev.name == "about":
+            state.route = ev.name
+        return
+
+def run() -> None:
+    state: Shell = Shell()
+    nyx.ui.history()
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

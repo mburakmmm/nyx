@@ -61,7 +61,9 @@ Derleme: `noxc build --target wasm32-freestanding --asyncify <sayfa.nox> -o <say
 
 ## Yerleşim ve form
 
-Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `area`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
+Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `area`, `number`, `file`, `choice`, `option`, `check`, `label`, `error`, `notice`, `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `list_view`, `list_tile`, `card`, `divider`, `spacer`, `link`, `image`, `tabs`, `tab`, `panel`, `modal`.
+
+Kabuk: `scaffold` + `app_bar` + `drawer` + `list_view`/`list_tile`. `link(parent, label, event, key)` tıklanır. `image(parent, src, alt, key)` — `src` yalnız göreli yol (`:` yok). Örnek: `examples/ui/shell.nox`.
 
 `area(parent, value, event, key)` çok satırlı gövde (`textarea`). `notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
 

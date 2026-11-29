@@ -137,8 +137,38 @@ function elementFor(node) {
     button.type = "button";
     return button;
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel" || node.kind === "scaffold" || node.kind === "drawer" || node.kind === "list" || node.kind === "card" || node.kind === "spacer") {
     return document.createElement("div");
+  }
+  if (node.kind === "app_bar") {
+    const bar = document.createElement("header");
+    bar.setAttribute("role", "banner");
+    const title = document.createElement("h1");
+    bar.append(title);
+    return bar;
+  }
+  if (node.kind === "tile") {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.setAttribute("role", "listitem");
+    return tile;
+  }
+  if (node.kind === "divider") {
+    const hr = document.createElement("hr");
+    hr.setAttribute("role", "separator");
+    return hr;
+  }
+  if (node.kind === "link") {
+    const a = document.createElement("button");
+    a.type = "button";
+    a.className = "nyx-link";
+    return a;
+  }
+  if (node.kind === "image") {
+    const img = document.createElement("img");
+    img.decoding = "async";
+    img.loading = "lazy";
+    return img;
   }
   if (node.kind === "tabs") {
     const list = document.createElement("div");
@@ -257,7 +287,7 @@ function syncElement(el, node) {
   el.setAttribute("data-nyx-id", node.id);
   el.dataset.nyxKind = node.kind;
   const eventTarget = node.kind === "check" ? el.querySelector("input") : (node.kind === "th" || (node.kind === "td" && node.event.length > 0)) ? el.querySelector("button") : el;
-  if (node.kind !== "option" && node.kind !== "label" && node.kind !== "error" && node.event.length > 0) {
+  if (node.kind !== "option" && node.kind !== "label" && node.kind !== "error" && node.kind !== "image" && node.event.length > 0) {
     eventTarget.setAttribute("data-nyx-event", node.event);
   } else if (eventTarget !== el) {
     eventTarget.removeAttribute("data-nyx-event");
@@ -303,6 +333,40 @@ function syncElement(el, node) {
     el.setAttribute("aria-sort", sort);
     return;
   }
+  if (node.kind === "app_bar") {
+    const title = el.querySelector("h1");
+    if (title && title.textContent !== node.text) title.textContent = node.text;
+    return;
+  }
+  if (node.kind === "drawer") {
+    const open = node.level === 1;
+    el.dataset.nyxOpen = open ? "1" : "0";
+    if (open) el.removeAttribute("hidden");
+    else el.setAttribute("hidden", "");
+    el.setAttribute("role", "navigation");
+    return;
+  }
+  if (node.kind === "list") {
+    el.setAttribute("role", "list");
+    return;
+  }
+  if (node.kind === "tile" || node.kind === "link") {
+    if (el.textContent !== node.text) el.textContent = node.text;
+    return;
+  }
+  if (node.kind === "image") {
+    if (el.getAttribute("src") !== node.event) el.setAttribute("src", node.event);
+    if (el.getAttribute("alt") !== node.text) el.setAttribute("alt", node.text);
+    return;
+  }
+  if (node.kind === "spacer") {
+    el.style.minHeight = String(node.level) + "rem";
+    el.setAttribute("aria-hidden", "true");
+    return;
+  }
+  if (node.kind === "divider") {
+    return;
+  }
   if (node.kind === "meter") {
     const amount = node.level < 0 ? 0 : node.level > 100 ? 100 : node.level;
     el.setAttribute("aria-valuenow", String(amount));
@@ -332,7 +396,7 @@ function syncElement(el, node) {
     else el.setAttribute("hidden", "");
     el.dataset.nyxFocus = open && !was ? "open" : !open && was ? "close" : "";
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list") {
     return;
   }
   if (el.textContent !== node.text) el.textContent = node.text;
@@ -350,7 +414,7 @@ function linkControls(parent, nodes, byId) {
   let i = 0;
   while (i < nodes.length) {
     const node = nodes[i];
-    if (node.kind !== "label" && node.kind !== "error" && node.kind !== "option" && node.event.length > 0) {
+    if (node.kind !== "label" && node.kind !== "error" && node.kind !== "option" && node.kind !== "image" && node.event.length > 0) {
       byEvent.set(node.event, node);
     }
     i += 1;
