@@ -1,6 +1,6 @@
 # Nyx UI — 5-minute quickstart
 
-**Requires:** Nox ≥ **2.2.113**, Zig **0.16.0** on `PATH` for freestanding WASM, Nyx **≥ 0.30.16**.  
+**Requires:** Nox ≥ **2.2.113**, Zig **0.16.0** on `PATH` for freestanding WASM, Nyx **≥ 0.30.17**.  
 **Wire:** `nyx-ui 1` (not the package version).  
 Authors write **Nox only**. The shell HTML/JS under `examples/ui*` is the bridge; you do not edit it for a first page.
 

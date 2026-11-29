@@ -353,7 +353,8 @@ def _lock_pause_ms() -> int:
 
 def _lock_heartbeat_ms() -> int:
     lease: int = lock_lease_ms()
-    if lease <= 150:
+    # Lease'ten belirgin kısa olmalı; aksi halde bekleyen stale kırar.
+    if lease <= 500:
         return 50
     if lease <= 1000:
         return 100
@@ -457,13 +458,28 @@ def _break_stale_lock(dir_path: str, now: int) -> None:
     except FsError:
         return
 
+def _write_owner(dir_path: str, token: str, until: int) -> None:
+    # Sabit `.nox-tmp` adı, dizin `rename` edilirken kalp atışıyla çakışır.
+    # Her yazım kendi geçici adını kullanır.
+    path: str = dir_path + "/owner"
+    tmp: str = dir_path + "/owner." + nox.uuid.uuid4() + ".tmp"
+    nox.fs.write_string(tmp, token + "\n" + str(until))
+    try:
+        nox.fs.rename(tmp, path)
+    except FsError as e:
+        try:
+            nox.fs.remove_file(tmp)
+        except FsError:
+            pass
+        raise e
+
 def _try_create_lock(dir_path: str, token: str, now: int) -> bool:
     try:
         nox.fs.create_dir(dir_path)
     except FsError:
         return False
     try:
-        nox.fs.write_string_atomic(dir_path + "/owner", token + "\n" + str(now + lock_lease_ms()))
+        _write_owner(dir_path, token, now + lock_lease_ms())
     except FsError:
         return False
     written: str = _read_owner(dir_path)
@@ -516,13 +532,20 @@ def _refresh_sqlite(db: Connection, token: str) -> bool:
         return True
     if _owner_token(_read_owner(dir_path)) != token:
         return False
-    now: int = nox.time.now_ms()
-    try:
-        nox.fs.write_string_atomic(dir_path + "/owner", token + "\n" + str(now + lock_lease_ms()))
-    except FsError as e:
-        print("sqlite lock: " + e.message)
-        return False
-    return _owner_token(_read_owner(dir_path)) == token
+    attempt: int = 0
+    while attempt < 3:
+        now: int = nox.time.now_ms()
+        try:
+            _write_owner(dir_path, token, now + lock_lease_ms())
+            if _owner_token(_read_owner(dir_path)) == token:
+                return True
+        except FsError as e:
+            if attempt == 2:
+                print("sqlite lock: " + e.message)
+            else:
+                nox.time.sleep_ms(20)
+        attempt = attempt + 1
+    return False
 
 def _sqlite_still_owned(db: Connection, token: str) -> bool:
     if len(token) == 0:
@@ -547,12 +570,13 @@ class _LockBeat:
         self.done = True
         self.live = False
 
-_sqlite_beat: _LockBeat = _LockBeat()
-
-# Kalp atisi dosyayi yeniler. Uzun sqlite deyimi OS ipligini birakmaz;
-# o pencerede lease duserse sonraki dosyada sahiplik kontrolu durur.
+# Kalp atisi dosyayi yeniler. Her migrate kendi beat örneğini taşır;
+# başka bir migrate global tekili kesemez.
 async def _beat_sqlite(db: Connection, token: str, beat: _LockBeat) -> None:
     try:
+        if not _refresh_sqlite(db, token):
+            beat.lost = True
+            return
         waited: int = 0
         while not beat.stop:
             nox.time.sleep_ms(50)
@@ -567,36 +591,56 @@ async def _beat_sqlite(db: Connection, token: str, beat: _LockBeat) -> None:
     finally:
         beat.done = True
 
-def _start_sqlite_beat(db: Connection, token: str) -> None:
+def _start_sqlite_beat(db: Connection, token: str) -> _LockBeat:
+    beat: _LockBeat = _LockBeat()
     if len(token) == 0:
-        return
-    _stop_sqlite_beat()
-    _sqlite_beat.stop = False
-    _sqlite_beat.lost = False
-    _sqlite_beat.done = False
-    _sqlite_beat.live = True
-    spawn _beat_sqlite(db, token, _sqlite_beat)
+        return beat
+    beat.stop = False
+    beat.lost = False
+    beat.done = False
+    beat.live = True
+    spawn _beat_sqlite(db, token, beat)
+    return beat
 
-def _stop_sqlite_beat() -> None:
-    if not _sqlite_beat.live:
+def _stop_sqlite_beat(beat: _LockBeat) -> None:
+    if not beat.live:
         return
-    _sqlite_beat.stop = True
+    beat.stop = True
     spins: int = 0
-    while not _sqlite_beat.done and spins < 15000:
+    while not beat.done and spins < 15000:
         nox.time.sleep_ms(1)
         spins = spins + 1
-    _sqlite_beat.live = False
+    beat.live = False
 
 def _pause_for_lock() -> None:
     pause: int = _lock_pause_ms()
-    if pause > 0:
-        nox.time.sleep_ms(pause)
+    left: int = pause
+    while left > 0:
+        step: int = 50
+        if step > left:
+            step = left
+        nox.time.sleep_ms(step)
+        left = left - step
 
-def _guard_sqlite(db: Connection, token: str) -> None:
-    _pause_for_lock()
+def _pause_for_lock_sqlite(db: Connection, token: str) -> None:
+    # Adım adım uyu; sahipsen lease'i burada da yenile (beat engellense bile).
+    pause: int = _lock_pause_ms()
+    left: int = pause
+    while left > 0:
+        step: int = 50
+        if step > left:
+            step = left
+        nox.time.sleep_ms(step)
+        if len(token) > 0:
+            if not _refresh_sqlite(db, token):
+                return
+        left = left - step
+
+def _guard_sqlite(db: Connection, token: str, beat: _LockBeat) -> None:
+    _pause_for_lock_sqlite(db, token)
     if len(token) == 0:
         return
-    if _sqlite_beat.lost or not _sqlite_still_owned(db, token):
+    if beat.lost or not _sqlite_still_owned(db, token):
         raise DbError("migration kilidi kaybedildi")
 
 # Oturum kilidi lease kullanmaz. Uzun sorgu surerken sunucu kilidi tutar.
@@ -704,7 +748,7 @@ def migrate(db: Connection, dir_path: str) -> int:
         raise DbError("migration yolu dizin degil: " + dir_path)
     _sqlite_busy(db)
     token: str = _acquire_sqlite(db)
-    _start_sqlite_beat(db, token)
+    beat: _LockBeat = _start_sqlite_beat(db, token)
     applied: int = 0
     try:
         _ensure_migrations_table(db)
@@ -712,7 +756,7 @@ def migrate(db: Connection, dir_path: str) -> int:
         ordered: list[str] = select_up_migrations(entries, "sqlite")
         j: int = 0
         while j < len(ordered):
-            _guard_sqlite(db, token)
+            _guard_sqlite(db, token, beat)
             version: str = ordered[j]
             if not _already_applied(db, version):
                 full: str = nox.path.join(dir_path, version)
@@ -728,7 +772,7 @@ def migrate(db: Connection, dir_path: str) -> int:
                 applied = applied + 1
             j = j + 1
     finally:
-        _stop_sqlite_beat()
+        _stop_sqlite_beat(beat)
         _release_sqlite(db, token)
     return applied
 
@@ -749,11 +793,11 @@ def down_migration_name(version: str) -> str:
 def rollback(db: Connection, dir_path: str) -> str:
     _sqlite_busy(db)
     token: str = _acquire_sqlite(db)
-    _start_sqlite_beat(db, token)
+    beat: _LockBeat = _start_sqlite_beat(db, token)
     version: str = ""
     try:
         _ensure_migrations_table(db)
-        _guard_sqlite(db, token)
+        _guard_sqlite(db, token, beat)
         stmt: Statement = db.prepare("SELECT version FROM schema_migrations ORDER BY rowid DESC LIMIT 1")
         rows: list[Row] = stmt.query()
         if len(rows) == 0:
@@ -775,7 +819,7 @@ def rollback(db: Connection, dir_path: str) -> str:
             raise DbError("rollback basarisiz (geri alindi): " + version + ": " + e.message)
         db.execute("COMMIT")
     finally:
-        _stop_sqlite_beat()
+        _stop_sqlite_beat(beat)
         _release_sqlite(db, token)
     return version
 

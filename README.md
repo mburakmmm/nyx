@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.16 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.30.17 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.16"
+      "ref": "v0.30.17"
     }
   ]
 }
@@ -176,6 +176,11 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.30.17 — Nox 2.2.113 (not 1.0)
+- Requires **Nox ≥ 2.2.113**. HTTP/3 stays off
+- SQLite migrate lock: per-migrate heartbeat, unique owner temp files, lease refresh during lock pause (fixes macOS `v277` flake)
+- Prefer this over **0.30.16** if you hit migrate lock loss under short leases
 
 ### 0.30.16 — Nox 2.2.113 (not 1.0)
 - Requires **Nox ≥ 2.2.113**. HTTP/3 stays off
