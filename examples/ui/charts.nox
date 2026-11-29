@@ -1,0 +1,33 @@
+# Paketsiz sparkline + eksen etiketli seri.
+# Derleme: noxc build --target wasm32-freestanding --asyncify examples/ui/charts.nox -o examples/ui/charts.wasm
+
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+def view() -> Node:
+    page: Node = nyx.ui.root()
+    nyx.ui.heading(page, "Ölçümler", 1, "h")
+    spark: Node = nyx.ui.sparkline(page, "Haftalık tıklama", "spark")
+    nyx.ui.spark_point(spark, 20, "p0")
+    nyx.ui.spark_point(spark, 45, "p1")
+    nyx.ui.spark_point(spark, 30, "p2")
+    nyx.ui.spark_point(spark, 70, "p3")
+    nyx.ui.spark_point(spark, 55, "p4")
+    nyx.ui.spark_point(spark, 90, "p5")
+    ser: Node = nyx.ui.series(page, "Kanallar", "ser")
+    nyx.ui.series_point(ser, "Web", 80, "web")
+    nyx.ui.series_point(ser, "API", 55, "api")
+    nyx.ui.series_point(ser, "İş", 35, "job")
+    nyx.ui.meter(page, "Kapasite", 62, "cap")
+    return page
+
+def run() -> None:
+    while True:
+        nyx.ui.frame(view())
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+
+run()

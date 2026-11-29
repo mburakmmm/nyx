@@ -1,0 +1,16 @@
+import nox.test
+import nyx.ui
+from nyx.ui import Node
+
+page: Node = nyx.ui.root()
+spark: Node = nyx.ui.sparkline(page, "Trend", "spark")
+nyx.ui.spark_point(spark, 10, "a")
+nyx.ui.spark_point(spark, 90, "b")
+ser: Node = nyx.ui.series(page, "Pay", "ser")
+nyx.ui.series_point(ser, "A", 40, "a")
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(wire.find("N root/spark spark spark root - 0") > 0, "spark")
+nox.test.assert_true(wire.find("N root/spark/b spark_point b root/spark - 90") > 0, "point")
+nox.test.assert_true(wire.find("N root/ser series ser root - 0") > 0, "series")
+nox.test.assert_true(wire.find("N root/ser/a series_point a root/ser - 40") > 0, "series_point")
+print("charts_test ok")

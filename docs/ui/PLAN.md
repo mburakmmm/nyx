@@ -325,9 +325,10 @@ Kapı: board veya blog kalıpları kullanır; ölçülen açılış. Kapı geçt
 
 ### Faz 19 — Görselleştirme (paketsiz)
 
-Kapı: pano örneği + boyut ölçümü; harici chart lib yok.
+Kapı: pano örneği + boyut ölçümü; harici chart lib yok. Kapı geçti.
 
-- [ ] Eksen etiketli seri / sparkline (`bars`/`meter` genişlemesi, SVG/DOM)
+- [x] Eksen etiketli seri / sparkline (`series`, `sparkline`, SVG/DOM)
+- [x] `examples/ui/charts.nox` + `tests/ui/charts_test.nox` + wasm ölçü
 
 ### Faz 20 — DX ve üretim yolu
 

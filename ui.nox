@@ -68,6 +68,8 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "meter" or kind == "status" or kind == "bars" or kind == "bar":
         return True
+    if kind == "spark" or kind == "spark_point" or kind == "series" or kind == "series_point":
+        return True
     return False
 
 def _path_ok(path: str) -> bool:
@@ -368,6 +370,24 @@ def bars(parent: Node, key: str) -> Node:
 
 def bar(parent: Node, value: str, amount: int, key: str) -> None:
     _attach(parent, Node("bar", key, value, _span(amount), ""))
+
+# Sparkline: çocuk spark_point amount 0–100. label metin eksen başlığıdır.
+def sparkline(parent: Node, label: str, key: str) -> Node:
+    child: Node = Node("spark", key, label, 0, "")
+    _attach(parent, child)
+    return child
+
+def spark_point(parent: Node, amount: int, key: str) -> None:
+    _attach(parent, Node("spark_point", key, "", _span(amount), ""))
+
+# Eksen etiketli seri: çocuk series_point (text=etiket, level=0–100).
+def series(parent: Node, label: str, key: str) -> Node:
+    child: Node = Node("series", key, label, 0, "")
+    _attach(parent, child)
+    return child
+
+def series_point(parent: Node, label: str, amount: int, key: str) -> None:
+    _attach(parent, Node("series_point", key, label, _span(amount), ""))
 
 _nav_mode: str = ""
 _nav_path: str = ""

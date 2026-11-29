@@ -71,6 +71,8 @@ Yığın: `stack_reset`, `stack_push`, `stack_back` (`H back` → `history.back`
 
 Geri bildirim: `toast`, `badge`, `chip`, `skeleton` (0 boş / 1 yükleniyor / 2 hata), `empty_state`. Onay için `modal`. Örnek: `examples/ui/feed.nox`.
 
+Görselleştirme (paketsiz): `sparkline` + `spark_point`; `series` + `series_point` (etiket + 0–100). Örnek: `examples/ui/charts.nox`.
+
 `area(parent, value, event, key)` çok satırlı gövde (`textarea`). `notice(parent, value, level, key)` — düzey `0` bilgi, `1` tamam, `2` uyarı, `3` hata. `file(parent, event, key)` dosya seçer; yükleme `nyx.ui_net.post_upload`.
 
 ```nox
