@@ -22,3 +22,4 @@ examples/blog/db/*.sqlite
 benchmarks/results/
 benchmarks/fastify/node_modules/
 benchmarks/nyx/nox.lock
+node_modules/
