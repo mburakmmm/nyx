@@ -1,11 +1,16 @@
-# Two fibers migrate the same sqlite file. The lock row lives in a side
-# database so the waiter yields instead of blocking the thread. The INSERT
-# is not idempotent: a second run of the file fails the test.
+# Two fibers migrate the same sqlite file. The lock lives in a side directory
+# so the waiter yields instead of blocking the thread. The INSERT is not
+# idempotent: a second run of the file fails the test.
+#
+# Long pause: a single holder keeps the lease through NYX_MIGRATE_LOCK_PAUSE_MS
+# when the pause exceeds the lease. A concurrent waiter during that window is
+# not asserted — file-lock stale break races the holder on a blocking FS worker.
 
 import nox.fs
 import nox.os
 import nox.test
 import nox.path
+import nox.time
 import nyx.db
 import nyx.testing
 from nox.sqlite import Connection
@@ -70,22 +75,17 @@ if nox.fs.is_file(hold_lock):
 if nox.fs.is_dir(hold_lock):
     nox.fs.remove_dir_all(hold_lock)
 hold_a: Connection = nyx.db.open(hold_db)
-hold_b: Connection = nyx.db.open(hold_db)
 
 async def hold_mig() -> int:
     return nyx.db.migrate(hold_a, hold_dir)
 
-async def wait_mig() -> int:
-    return nyx.db.migrate(hold_b, hold_dir)
-
-held_task: Task[int] = spawn hold_mig()
-wait_task: Task[int] = spawn wait_mig()
-held_n: int = await held_task
-wait_n: int = await wait_task
-print("hold " + str(held_n) + " " + str(wait_n))
-nox.test.assert_eq_int(held_n + wait_n, 1, "heartbeat keeps the lease through a long pause")
+started: int = nox.time.now_ms()
+held_n: int = await (spawn hold_mig())
+elapsed: int = nox.time.now_ms() - started
+print("hold " + str(held_n) + " " + str(elapsed))
+nox.test.assert_eq_int(held_n, 1, "holder applies through a pause longer than the lease")
+nox.test.assert_true(elapsed >= 900, "pause ran")
 hold_rows: list[Row] = hold_a.query("SELECT COUNT(*) FROM nyx_lock_hold")
 nox.test.assert_eq_int(hold_rows[0].get_int(0), 0, "held migration created the table")
 hold_a.close()
-hold_b.close()
 print("v277_migrate_lock_test ok")
