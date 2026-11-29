@@ -1,7 +1,7 @@
 # Nyx blog example — boot-once + typed attrs + AppContext + optional UI admin
 # Requires Nox >= 2.2.113 (CI pin 2.2.113)
 # Dev:  cd examples/blog && noxc fetch && NYX_ENV=development noxc run main.nox
-# UI:   noxc build --target wasm32-freestanding --asyncify ui/admin.nox -o ui/admin.wasm
+# UI:   cp ui/admin.nox ../ui/blog_admin.nox && noxc build --target wasm32-freestanding --asyncify examples/ui/blog_admin.nox -o examples/blog/ui/admin.wasm
 #       http://127.0.0.1:<port>/ui/admin.html  (ada / ada-pass-9)
 # Prod: noxc build --release main.nox && NYX_WORKERS=4 NOX_POOL_WORKERS=4 ./main
 

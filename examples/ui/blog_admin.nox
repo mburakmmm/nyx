@@ -1,0 +1,166 @@
+# Blog yönetim sayfası. Yazar HTML/CSS/JS yazmaz.
+# Derleme (depo kökü; examples/blog ayrı paket olduğu için kök pin üzerinden):
+#   cp examples/blog/ui/admin.nox examples/ui/blog_admin.nox
+#   noxc build --target wasm32-freestanding --asyncify examples/ui/blog_admin.nox -o examples/blog/ui/admin.wasm
+# Çalıştırma: cd examples/blog && NYX_ENV=development noxc run main.nox
+#   http://127.0.0.1:8080/ui/admin.html  (ada / ada-pass-9)
+
+import nox.json
+import nox.strings
+import nyx.ui
+import nyx.ui_net
+import nyx.ui_session
+from nox.http import HttpResponse
+from nyx.ui import Node
+from nyx.ui_net import Post
+from nyx.ui_session import Event
+
+class Admin:
+    user: str
+    csrf: str
+    gen: int
+    login_name: str
+    login_pass: str
+    title: str
+    body: str
+    title_err: str
+    notice: str
+    notice_level: int
+    posts: list[Post]
+
+    def __init__(self: Admin) -> None:
+        self.user = ""
+        self.csrf = ""
+        self.gen = 0
+        self.login_name = ""
+        self.login_pass = ""
+        self.title = ""
+        self.body = ""
+        self.title_err = ""
+        self.notice = ""
+        self.notice_level = 0
+        self.posts = []
+
+def view(state: Admin) -> Node:
+    page: Node = nyx.ui.root()
+    nyx.ui.heading(page, "Blog UI", 1, "title")
+    if len(state.notice) > 0:
+        nyx.ui.notice(page, state.notice, state.notice_level, "note")
+    if len(state.user) == 0:
+        nyx.ui.text(page, "ada / ada-pass-9", "hint")
+        nyx.ui.label(page, "Kullanıcı", "login_name", "ln_label")
+        nyx.ui.field(page, state.login_name, "login_name", "login_name")
+        nyx.ui.label(page, "Parola", "login_pass", "lp_label")
+        nyx.ui.secret(page, state.login_pass, "login_pass", "login_pass")
+        nyx.ui.button(page, "Giriş", "login", "login")
+        return page
+    nyx.ui.text(page, "Merhaba " + state.user, "who")
+    nyx.ui.label(page, "Başlık", "title", "title_label")
+    nyx.ui.field(page, state.title, "title", "title")
+    if len(state.title_err) > 0:
+        nyx.ui.error(page, state.title_err, "title", "title_err")
+    nyx.ui.label(page, "Gövde", "body", "body_label")
+    nyx.ui.field(page, state.body, "body", "body")
+    nyx.ui.button(page, "Yayınla", "save", "save")
+    table: Node = nyx.ui.sheet(page, "posts")
+    hdr: Node = nyx.ui.line(table, "hdr")
+    nyx.ui.head_cell(hdr, "ID", "noop", 0, "h_id")
+    nyx.ui.head_cell(hdr, "Başlık", "noop", 0, "h_title")
+    i: int = 0
+    while i < len(state.posts):
+        p: Post = state.posts[i]
+        row: Node = nyx.ui.line(table, "r" + str(p.id))
+        nyx.ui.cell(row, str(p.id), "id")
+        nyx.ui.cell(row, p.title, "title")
+        nyx.ui.button(page, "Sil " + str(p.id), "del_" + str(p.id), "d" + str(p.id))
+        i = i + 1
+    nyx.ui.button(page, "Çıkış", "logout", "logout")
+    return page
+
+def apply_body(state: Admin, resp: HttpResponse) -> None:
+    state.csrf = nyx.ui_net.csrf_of(resp.body)
+    state.user = nyx.ui_net.user_of(resp.body)
+    g: int = nyx.ui_net.generation_of(resp.body)
+    if g >= 0:
+        state.gen = g
+    err: str = nyx.ui_net.error_of(resp.body)
+    if len(err) > 0:
+        state.notice = "hata: " + err
+        state.notice_level = 3
+    if nyx.ui_net.has_posts(resp.body):
+        state.posts = nyx.ui_net.posts_of(resp.body)
+
+def boot(state: Admin) -> None:
+    resp: HttpResponse = nyx.ui_net.get_session()
+    apply_body(state, resp)
+    if len(state.user) > 0:
+        state.gen = state.gen + 1
+        listed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"posts.list\",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, listed)
+
+def apply(state: Admin, ev: Event) -> None:
+    if ev.kind == "input" and ev.name == "login_name":
+        state.login_name = ev.value
+    if ev.kind == "input" and ev.name == "login_pass":
+        state.login_pass = ev.value
+    if ev.kind == "input" and ev.name == "title":
+        state.title = ev.value
+    if ev.kind == "input" and ev.name == "body":
+        state.body = ev.value
+    if ev.kind == "click" and ev.name == "login":
+        state.gen = state.gen + 1
+        body: str = "{\"op\":\"session.login\",\"name\":" + nox.json.dump_string(state.login_name) + ",\"password\":" + nox.json.dump_string(state.login_pass) + ",\"generation\":" + str(state.gen) + "}"
+        resp: HttpResponse = nyx.ui_net.post_rpc(body, state.csrf)
+        apply_body(state, resp)
+        if len(state.user) > 0:
+            state.notice = "giriş tamam"
+            state.notice_level = 1
+            state.gen = state.gen + 1
+            listed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"posts.list\",\"generation\":" + str(state.gen) + "}", state.csrf)
+            apply_body(state, listed)
+        return
+    if ev.kind == "click" and ev.name == "logout":
+        state.gen = state.gen + 1
+        resp2: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"session.logout\",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, resp2)
+        state.posts = []
+        state.notice = ""
+        return
+    if ev.kind == "click" and ev.name == "save":
+        state.title_err = ""
+        if len(state.title) == 0:
+            state.title_err = "başlık gerekli"
+            state.notice = "form hatalı"
+            state.notice_level = 2
+            return
+        state.gen = state.gen + 1
+        body2: str = "{\"op\":\"posts.create\",\"title\":" + nox.json.dump_string(state.title) + ",\"body\":" + nox.json.dump_string(state.body) + ",\"generation\":" + str(state.gen) + "}"
+        made: HttpResponse = nyx.ui_net.post_rpc(body2, state.csrf)
+        apply_body(state, made)
+        if made.status >= 200 and made.status < 300 and len(nyx.ui_net.error_of(made.body)) == 0:
+            state.title = ""
+            state.body = ""
+            state.notice = "yazı yayınlandı"
+            state.notice_level = 1
+        return
+    if ev.kind == "click" and nox.strings.starts_with(ev.name, "del_"):
+        id_text: str = ev.name[4:len(ev.name)]
+        state.gen = state.gen + 1
+        killed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"posts.delete\",\"id\":" + id_text + ",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, killed)
+        if killed.status >= 200 and killed.status < 300 and len(nyx.ui_net.error_of(killed.body)) == 0:
+            state.notice = "silindi"
+            state.notice_level = 1
+        return
+
+def run() -> None:
+    state: Admin = Admin()
+    boot(state)
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

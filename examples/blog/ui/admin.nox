@@ -1,8 +1,9 @@
 # Blog yönetim sayfası. Yazar HTML/CSS/JS yazmaz.
-# Çalıştırma (examples/blog):
-#   noxc build --target wasm32-freestanding --asyncify ui/admin.nox -o ui/admin.wasm
-#   NYX_ENV=development noxc run main.nox
-#   http://127.0.0.1:8080/ui/admin.html
+# Derleme (depo kökü; examples/blog ayrı paket olduğu için kök pin üzerinden):
+#   cp examples/blog/ui/admin.nox examples/ui/blog_admin.nox
+#   noxc build --target wasm32-freestanding --asyncify examples/ui/blog_admin.nox -o examples/blog/ui/admin.wasm
+# Çalıştırma: cd examples/blog && NYX_ENV=development noxc run main.nox
+#   http://127.0.0.1:8080/ui/admin.html  (ada / ada-pass-9)
 
 import nox.json
 import nox.strings
