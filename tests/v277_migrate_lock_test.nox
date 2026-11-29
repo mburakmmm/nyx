@@ -80,7 +80,8 @@ async def hold_mig() -> int:
     return nyx.db.migrate(hold_a, hold_dir)
 
 started: int = nox.time.now_ms()
-held_n: int = await (spawn hold_mig())
+hold_task: Task[int] = spawn hold_mig()
+held_n: int = await hold_task
 elapsed: int = nox.time.now_ms() - started
 print("hold " + str(held_n) + " " + str(elapsed))
 nox.test.assert_eq_int(held_n, 1, "holder applies through a pause longer than the lease")
