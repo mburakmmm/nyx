@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için Rails kapsamlı, batteries-included web framework.**  
 Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…). Ergonomi hâlâ yaklaşıyor — aşağıdaki typed API’leri tercih edin.
 
-**Sürüm:** 0.30.13 · **Lisans:** MIT · **Nox ≥ 2.1.186** (CI **2.1.186**)  
+**Sürüm:** 0.30.14 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
 İç importlar paket adı `nyx` (Nox ≥ 1.12.1: tüketicinin `requires[].alias`ı farklı olabilir).
 
 ---
@@ -24,7 +24,7 @@ Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.13"
+      "ref": "v0.30.14"
     }
   ]
 }
@@ -165,6 +165,11 @@ Argv ayrıştırması Rune `Command` / `CliApp`. Dosya üretimi Nox. Windows’t
 ---
 
 ## Sürüm notları
+
+### 0.30.14 — Nox 2.2.113 (1.0 değil)
+- **Nox ≥ 2.2.113** (CI **2.2.113**). HTTP/3 kapalı
+- SMTP STARTTLS hata metni sahte sunucuda `TlsCertificateNotVerified`
+- Güncel Nox’ta `Connection.execute` birden fazla cümleyi sırayla çalıştırır; UI göçleri tek cümle kalır
 
 ### 0.30.13 — Nox 2.1.186 (1.0 değil)
 - Hâlâ **Nox ≥ 2.1.186**. HTTP/3 kapalı
@@ -443,7 +448,7 @@ Query koruması, header, CSRF/session, jobs reclaim, storage/redirect, `auto_mig
 
 ## Platform sınırları (Nox)
 
-- **Nox ≥ 2.1.186** (CI **2.1.186**): Windows HTTP/2, açılmış `gzip`/`deflate` indirme; 0.26 base64 ve Postgres hata yüzeyi bunun altında kalır
+- **Nox ≥ 2.2.113** (CI **2.2.113**). HTTP/3 kapalı. Windows HTTP/2 ve açılmış `gzip`/`deflate` indirme durur
 - Uygulama scriptinde bir kez boot; production’da `NYX_AUTO_MIGRATE=0`
 - Multicore: `NYX_WORKERS>1` → `serve_multicore*`; metrics SharedBuffer; rate store `db`
 - App ORM: SQLite, Postgres veya MySQL; jobs kuyruğu SQLite

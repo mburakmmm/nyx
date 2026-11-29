@@ -2,7 +2,7 @@
 
 Bu dosya **bugün ölçülmüş** sınırları tutar. Kapanmış isteklerin sürüm tablosu `docs/NOX_REQUESTS.md` içindedir. Tarihsel repro `docs/repro-p1c-c2/` 1.18.1’de kapandı; güncel bir hatanın repro’su değildir.
 
-**Doğrulama:** 16 Kasım 2026. Kaynak `nox-lang` **2.1.186**. Yayımlanmış en son kararlı etiket budur. Nyx **0.30.13**. CI resmi **v2.1.186** paketini kurar.
+**Doğrulama:** 29 Kasım 2026. Kaynak `nox-lang` **2.2.113**. Yayımlanmış en son kararlı etiket budur. Nyx **0.30.14**. CI resmi **v2.2.113** paketini kurar.
 
 Çalıştırma kanıtları `/tmp` altında tek seferlik programlardır; depoya alınmadı. Her birinin komutu ve görülen çıktı aşağıdadır. `nox.test.AssertionError` satırı stdlib `test.nox` içindeki `raise` satırıdır; test dosyasının satırı değildir.
 
@@ -10,7 +10,7 @@ Bu dosya **bugün ölçülmüş** sınırları tutar. Kapanmış isteklerin sür
 
 ## 1. Bu turda kapanıp Nyx 0.24’e bağlananlar
 
-Bunlar artık Nox sınırı değildir. Pin **≥ 2.1.186** bu satırların hepsini stdlib’e alır; Nyx çağırır.
+Bunlar artık Nox sınırı değildir. Pin **≥ 2.2.113** bu satırların hepsini stdlib’e alır; Nyx çağırır.
 
 | Nox | Ne kapandı | Nyx |
 |---|---|---|
@@ -106,7 +106,7 @@ Nyx sayaçları kilitli `SharedBuffer`. `NYX_WORKERS>1` iken rate store `db`. Ca
 
 ### 2.7 Windows: HTTP/2 var, sinyal ve IPv6 multicore yok
 
-15 Kasım 2026 kaynak, Nox 2.1.186:
+15 Kasım 2026 kaynak, Nox 2.1.186; 29 Kasım 2026’da `noxc 2.2.113` ile yeniden okundu:
 
 - HTTP/2 sunucusu Windows’ta açıktır. `http2_server.supported`, `fiber_net.enabled` veya Windows’tur. `fiber_net.enabled` 2.1.147’den beri Windows’ta da doğrudur. TLS üzerinde ALPN `h2` 2.1.145’tedir.
 - İstemci ağı fiber içindedir (2.1.147).
@@ -124,7 +124,7 @@ Nyx `live_sse` `conn != 0` iken sokete yazar. Güvenlik başlıkları `open_sse`
 
 ### 2.9 `def main` yoktur
 
-16 Kasım 2026, `noxc 2.1.186`. Üst düzey deyimler zaten programın girişidir. `def main` derlenmez:
+16 Kasım 2026, `noxc 2.1.186` (29 Kasım 2026’da `2.2.113` ile aynı). Üst düzey deyimler zaten programın girişidir. `def main` derlenmez:
 
 ```
 type error (DuplicateDefinition): line 1: 'main' is a reserved name: Nox has no 'def main()' convention, top-level statements are already the program's entry point — define this function under another name
@@ -140,26 +140,31 @@ Aynı indeks ikisine birden verilmez. `ş` için `len` 1, `byte_len` 2, ilk bayt
 
 ### 2.11 Tarayıcı WASM’i DOM ve kullanıcı fonksiyonu vermez
 
-Ayrıntı ve komutlar `docs/ui/00-feasibility.md` içindedir. Buraya yalnız Nyx’i bağlayan sınırlar yazılır. Hepsi 16 Kasım 2026, Nox 2.1.186.
+Ayrıntı ve komutlar `docs/ui/00-feasibility.md` içindedir. Buraya yalnız Nyx’i bağlayan sınırlar yazılır. İlk ölçüm 16 Kasım 2026, Nox 2.1.186. Yeniden doğrulama 29 Kasım 2026, Nox 2.2.113.
 
 - Kullanıcı fonksiyonu dışa aktarılmaz. Giriş `_start`. DOM importu yoktur.
 - `nox_host.read` ve `sleep_ms` senkrondur. Aynı iş parçacığında olay döngüsüne dönmezler. `--asyncify` uyku için `nox_host_resume` üretmez.
 - Askıya alma `nox.http` içeren `--asyncify` modülündedir ve fetch içindir. Genel bir UI olayı protokolü yoktur. Nyx UI olay beklerken `http://nyx-ui.invalid/event` ister. Host bu adresi kendisi tamamlar.
 - İç içe `async def` derlenmez: `a nested function definition CANNOT be 'async def'`.
-- `except nox.http.HttpError` sözdizimi hatasıdır. `from nox.http import HttpError` gerekir.
 - `wasm32-freestanding` üzerinde `nox.fs` bellektedir. Disk dosyası oluşturmaz.
-- `Connection.execute` bir dosyadaki ilk SQL cümlesini çalıştırır. 16 Kasım 2026: `001_ui_notes.sql` içinde iki `CREATE` vardı. `ui_users` kuruldu, `ui_notes` kurulmadı. İstek `prepare failed: no such table: ui_notes` verdi. Nyx migrate dosya başına bir `execute` çağırır. Her dosyada bir cümle olur.
 
-### 2.13 `protocol` tanımlayıcı değildir
+### 2.12 `Connection.execute` birden fazla SQL (kapandı)
 
-16 Kasım 2026. `def protocol() -> str` derlenmedi:
+16 Kasım 2026, Nox 2.1.186: bir dosyada iki `CREATE` varken yalnız ilki çalıştı; `ui_notes` kurulmadı. Nyx migrate dosya başına bir `execute` çağırıyordu. UI göçleri bu yüzden bir cümlelik dosyalara ayrıldı.
 
-```text
-ui.nox:300:5: syntax error: unexpected 'protocol' (expected identifier)
-    def protocol() -> str:
-```
+29 Kasım 2026, `noxc 2.2.113`: `db.execute("CREATE TABLE a(id INTEGER); CREATE TABLE b(id INTEGER);")` bellek içi SQLite’ta hem `a` hem `b` üretti. Eski tek-cümle göç dosyaları geçerli kalır.
 
-Tel sürümü `nyx.ui.wire_version()` adını taşır.
+### 2.13 `protocol` adı (kapandı)
+
+16 Kasım 2026, Nox 2.1.186: `def protocol() -> str` sözdizimi hatasıydı. Tel sürümü `nyx.ui.wire_version()` adını aldı.
+
+29 Kasım 2026, `noxc 2.2.113`: `def protocol()` derlenir ve çalışır. Dış API `wire_version` olarak kalır; paket sürümünden ayrıdır.
+
+### 2.14 Nitelikli `except nox.http.HttpError` (kapandı)
+
+16 Kasım 2026, Nox 2.1.186: nitelikli `except` sözdizimi hatasıydı; `from nox.http import HttpError` gerekiyordu.
+
+29 Kasım 2026, `noxc 2.2.113`: `except nox.http.HttpError` çalışır. Mevcut Nyx kodu `from` içe aktarmayı korur.
 
 ## 3. Bilinçli olarak ayrı kalanlar
 

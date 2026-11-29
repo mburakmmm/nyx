@@ -1,6 +1,6 @@
 # Nyx UI sürüm notu
 
-Paket sürümü `0.30.13`. Etiket `v0.30.13`. Tel sürümü paket sürümünden ayrıdır.
+Paket sürümü `0.30.14`. Etiket `v0.30.14`. Tel sürümü paket sürümünden ayrıdır.
 
 Tel sürümü `nyx-ui 1` dir. Paket sürümünden ayrıdır. Uyumsuz kabuk `nyx ui protokolü uyumsuz` yazar.
 
@@ -12,16 +12,16 @@ Merhaba, sayaç, form, oturumlu notlar, pano ve işçide hesap vardır. Grafik p
 
 | Konu | Durum |
 |---|---|
-| Tel `nyx-ui 1` | `v0.30.13` |
-| Merhaba, sayaç, form, not, pano | `v0.30.13` |
-| İşçi ve tek iş parçacığı yedeği | `v0.30.13` |
+| Tel `nyx-ui 1` | `v0.30.14` |
+| Merhaba, sayaç, form, not, pano | `v0.30.14` |
+| İşçi ve tek iş parçacığı yedeği | `v0.30.14` |
 | Wasm threads şartı | yok |
 | Sıcak yükleme, kaynak haritası | yok |
-| Kayıt yayını | altı iş yeşilken `v0.30.13` |
+| Kayıt yayını | altı iş yeşilken `v0.30.14` |
 
 ## Yayın kapısı
 
-Mevcut beş iş `test`, `pg-smoke`, `mysql-smoke`, `test-macos`, `test-windows` dir. UI işi `ui` ayrıca wasm derler ve tarayıcı açar. Kayıt yayını, altı iş yeşilken yapılır. Ref `v0.30.13` dir. Dal adı `main` değildir.
+Mevcut beş iş `test`, `pg-smoke`, `mysql-smoke`, `test-macos`, `test-windows` dir. UI işi `ui` ayrıca wasm derler ve tarayıcı açar. Kayıt yayını, altı iş yeşilken yapılır. Ref `v0.30.14` dir. Dal adı `main` değildir.
 
 Komut, istenirse ve işler yeşilse, dal `master` olduğu için ref etikettir:
 
@@ -29,4 +29,4 @@ Komut, istenirse ve işler yeşilse, dal `master` olduğu için ref etikettir:
 noxc publish github.com/mburakmmm/nyx --ref <etiket> --description "Batteries-included web framework for Nox: HTTP, jobs, auth, and Postgres, MySQL, and SQLite." --tags web,framework,http,jobs --source nox
 ```
 
-`v0.30.12` yeniden etiketlenmez. Komut, `v0.30.13` işleri yeşil olduktan sonra çalışır.
+`v0.30.12` yeniden etiketlenmez. Komut, `v0.30.14` işleri yeşil olduktan sonra çalışır.

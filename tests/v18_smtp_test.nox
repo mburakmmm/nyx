@@ -68,7 +68,8 @@ nox.test.assert_true(failed, "STARTTLS teslimati TLS yukseltmesinde dustu")
 # Nox >= 2.0.1: stdlib istisna metinleri Ingilizce.
 # Sahte sunucu STARTTLS 220 doner; dusus sertifika host uyusmazligindadir.
 nox.test.assert_true(nox.strings.contains(err_msg, "TLS upgrade failed"), "hata TLS yukseltmesi: " + err_msg)
-nox.test.assert_true(nox.strings.contains(err_msg, "CertificateHostMismatch"), "sertifika host uyusmazligi: " + err_msg)
+# Nox 2.2.113: sahte STARTTLS sertifikasi TlsCertificateNotVerified olur.
+nox.test.assert_true(nox.strings.contains(err_msg, "TlsCertificateNotVerified"), "sertifika dogrulanmadi: " + err_msg)
 nox.test.assert_true(nox.strings.contains(err_msg, "unexpected SMTP code") == False, "STARTTLS oncesi kod hatasi yok: " + err_msg)
 
 file_cfg: Config = nyx.config.defaults("test")

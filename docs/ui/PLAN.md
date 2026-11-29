@@ -10,7 +10,7 @@ Mevcut Nyx route, şablon, auth, ORM ve deploy bu iş yüzünden değişmez. UI,
 
 Kapı: yeniden üretilebilir derleme, tarayıcıda gidiş-dönüş, string belleği kopyalanmış, açıklanmamış tuzak yok. Threads düşerse tek iş parçacığıyla devam.
 
-- [x] Nyx `89b0c2d` ve Nox `v2.1.186` (`5cf4f63`) kaydı, komutlar ve sınırlar: `docs/ui/00-feasibility.md`
+- [x] Nyx `89b0c2d` ve Nox `v2.2.113` (`5cf4f63`) kaydı, komutlar ve sınırlar: `docs/ui/00-feasibility.md`
 - [x] Threads Node’da hello geçti. Tarayıcı threads ve `COOP`/`COEP` Faz 6’ya bırakıldı. Baseline tek iş parçacığı
 - [x] `examples/ui-spike/`: Nox `input` + `print`, vanilla JS host, ABI sürüm 1
 - [x] Aynı host Node’da `echo:ada` ve `echo:merhaba dünya` yazar
@@ -194,7 +194,7 @@ Doğrulama, 16 Kasım 2026, bu makinede Node v26.13.0. `noxc run --target wasm32
 
 Kapı: mevcut Nyx testleri yeşil. Üretim paketi geliştirme bağımlılığı taşımaz. Protokol sürümü paket sürümünden ayrıdır. Uyumsuz istemci anlaşılır hata verir. Kapı geçti.
 
-Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.13`. Kayıt, CI yeşil olduktan sonra yapılır.
+Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.14`. Kayıt, CI yeşil olduktan sonra yapılır.
 
 - [x] Güvenlik notu, örnek deploy, CI’de WASM derlemesi ve tarayıcı
 - [x] Sürüm notu. Kayıt yayını beş iş yeşilken ve ayrıca istenince
@@ -215,3 +215,50 @@ Doğrulama, 16 Kasım 2026. `tests/ui/*.nox` geçti. `hello.wasm` `noxc build --
 ## Bilinçli olarak yok
 
 Aura, React, Vue, Svelte, JSX, zorunlu threads, istemciye veritabanı, sunucu WebSocket’i, ham HTML varsayılanı, sürükle-bırak editör, çevrimdışı sözü.
+
+## Sonraki fazlar (v1 sonrası)
+
+Faz 0–7 kapandı. Aşağısı ürün olgunluğu sırasıdır. Bir fazın kapısı geçmeden sonrakine geçilmez.
+
+### Faz 8 — Nox 2.2.113 pin ve 0.30.14 yayın
+
+Kapı: pin **2.2.113**, taşınabilir + `tests/ui` yeşil, altı CI işi yeşil, `noxc publish --ref v0.30.14`.
+
+- [x] CI / install pin `v2.2.113`
+- [x] SMTP `TlsCertificateNotVerified`, sınır 2.12–2.14 kapalı notu
+- [ ] Commit, `v0.30.14` etiketi, push
+- [ ] Altı iş yeşil
+- [ ] Kayıt yayını
+
+### Faz 9 — DX
+
+Kapı: geliştirici tek Nox sayfayı belgedeki komutlarla derleyip tarayıcıda açar. HTML/CSS/JS yazmaz.
+
+- [ ] 5 dakikalık UI quickstart (TR + EN)
+- [ ] Şablon veya örnek app iskeleti
+- [ ] `docs/ui/API.md` yüzeyi örneklerle genişler (ayrı RFC dosyası şart değil)
+
+### Faz 10 — v1.1 yüzey
+
+Kapı: bildirim, dosya seçimi/yükleme UI’si ve eksik form kalıpları örnek + test ile.
+
+- [ ] Bildirim / toast yüzeyi
+- [ ] Dosya alanı ve güvenli yükleme yolu
+- [ ] Form kalıpları (çok alan, yeniden deneme)
+
+### Faz 11 — Sertleştirme
+
+Kapı: Firefox (veya ikinci motor) CI, IME ve çevrimdışı notu, ölçülen wasm boyutu.
+
+- [ ] İkinci tarayıcı otomasyonu
+- [ ] IME / `isComposing` davranışı belgelenir ve test edilir
+- [ ] Çevrimdışı / yeniden bağlanma belgesi + duman
+- [ ] Boyut ve tıklama süresi yeniden ölçülür
+
+### Faz 12 — Gerçek uygulama
+
+Kapı: blog veya admin panosu UI katmanıyla çalışır; bulunan boşluklar issue/plana yazılır.
+
+- [ ] Gerçek Nyx app UI’ye taşınır
+- [ ] Yetki, CSRF, göç ve deploy yolu doğrulanır
+- [ ] Boşluk listesi Faz 10/11’e geri beslenir

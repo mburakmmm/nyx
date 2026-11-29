@@ -18,7 +18,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.1.186-linux-x64-qbe
+          key: nox-v2.2.113-linux-x64-qbe
 
       - name: Install Nox
         run: |
@@ -113,7 +113,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.1.186-linux-x64-qbe
+          key: nox-v2.2.113-linux-x64-qbe
       - name: Install Nox
         run: |
           if ! "$HOME/.nox-lang/bin/noxc" --version >/dev/null 2>&1; then
@@ -210,7 +210,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.1.186-linux-x64-qbe
+          key: nox-v2.2.113-linux-x64-qbe
       - name: Install Nox
         run: |
           if ! "$HOME/.nox-lang/bin/noxc" --version >/dev/null 2>&1; then
@@ -283,7 +283,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.1.186-macos-arm64
+          key: nox-v2.2.113-macos-arm64
 
       - name: Install Nox
         run: |
@@ -360,9 +360,9 @@ jobs:
       - name: Install Nox
         shell: pwsh
         env:
-          NOX_VERSION: v2.1.186
+          NOX_VERSION: v2.2.113
         run: |
-          irm https://raw.githubusercontent.com/mburakmmm/nox-lang/v2.1.186/install.ps1 | iex
+          irm https://raw.githubusercontent.com/mburakmmm/nox-lang/v2.2.113/install.ps1 | iex
           "$env:USERPROFILE\.nox-lang\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Point package at checkout
@@ -421,7 +421,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.1.186-linux-x64-qbe
+          key: nox-v2.2.113-linux-x64-qbe
 
       - name: Install Nox
         run: |

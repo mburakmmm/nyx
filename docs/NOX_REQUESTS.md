@@ -1,7 +1,8 @@
 # Nox roadmap requests from Nyx
 #
-# Nyx 0.27+ Nox 2.1.186 kilidini kullanır (sürüm 1.0 değil).
-# Önerilen pin: noxc **2.1.186**. `nox.json` adları `parse`/`dump` (1.171 `decode`/`encode*` kaldırdı, 2.0 korur).
+# Nyx 0.30.14+ Nox 2.2.113 kilidini kullanır (sürüm 1.0 değil).
+# 0.27–0.30.13 Nox 2.1.186 kilidini kullandı.
+# Önerilen pin: noxc **2.2.113**. `nox.json` adları `parse`/`dump` (1.171 `decode`/`encode*` kaldırdı, 2.0 korur).
 
 ## Nyx 0.27’de pin ile gelenler
 
@@ -138,4 +139,4 @@ Hâlâ açık olanlar ve kanıtları `docs/NOX_LIMITATIONS.md` içindedir: multi
 | `nox.http.listen_v6(port, v6_only)` | **1.142.10** | `NYX_IPV6` / `NYX_IPV6_ONLY`. Tek worker `serve_fd*`. Multicore IPv4 kalır |
 
 ## İzleme
-`noxc upgrade` (≥2.1.186) → full `tests/*.nox` → blog dogfood → PG CI smoke → multicore smoke.
+`noxc upgrade` (≥2.2.113) → full `tests/*.nox` → blog dogfood → PG CI smoke → multicore smoke.

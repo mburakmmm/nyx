@@ -1,9 +1,8 @@
 # Nyx UI — WASM uygunluğu
 
-**Tarih:** 16 Kasım 2026.  
-**Nyx:** `89b0c2df3874da1d2168998175efce42258a0c74` (0.30.11).  
-**Nox kaynağı:** `5cf4f63d49cdf2a4a2c619a666df45799d7aac2e` etiketi `v2.1.186`.  
-**Çalıştırılan derleyici:** `noxc 2.1.186` (`~/.nox-lang/bin/noxc`). Zig `0.16.0`, `wasm-opt` 133, Node `v26.13.0`.
+**Tarih:** 16 Kasım 2026 (ilk ölçüm). Yeniden derleme 29 Kasım 2026, `noxc 2.2.113`.  
+**Nyx:** `0.30.14` pin’i Nox **2.2.113**. İlk UI ölçümü `89b0c2d` / Nox `v2.1.186` (`5cf4f63`) üzerindedir.  
+**Çalıştırılan derleyici (bugün):** `noxc 2.2.113` (`~/.nox-lang/bin/noxc`). Zig `0.16.0`, `wasm-opt` 133, Node `v26.13.0`.
 
 Yayın adresi [noxlang.com/docs/tools/wasm](https://noxlang.com/docs/tools/wasm/) ile depodaki `docs/tools/wasm.md` aynı makaledir. Sitede ayrı bir sürüm damgası yok. Aşağıda “sayfa” bu metindir. “Bugün” bu makinede çalışan komutlardır.
 
@@ -113,9 +112,9 @@ Bunlar [yayın sayfasında](https://noxlang.com/docs/tools/wasm/) durur. Bu turd
 | `serve_ws`, HTTP/2, `serve_multicore` wasm sunucusunda | Yok | Sayfanın `nox.http.serve` sınırları |
 | İç içe `async def` | Derlenmez | `noxc check` |
 | `def main` | Ayrılmış ad | `DuplicateDefinition`, `docs/NOX_LIMITATIONS.md` 2.9 |
-| `protocol` adı | Tanımlayıcı değil | `def protocol` sözdizimi hatası. 2.13 |
+| `protocol` adı | 2.2.113’te tanımlayıcı | Eski sınır 2.13. Tel API `wire_version` |
 | `len` ile `byte_at` aynı indeks | Değil. `len` kod noktası, `byte_at` bayt | `ş ş` karışık yürüyüş `ş \s` yazar. 2.10 |
-| `Connection.execute` birden fazla SQL | İlk cümle çalışır | İki `CREATE` içeren dosyada `ui_notes` kurulmadı. 2.12 |
+| `Connection.execute` birden fazla SQL | 2.2.113’te sırayla çalışır | Eski sınır 2.12. UI göçleri tek cümle kalır |
 | Gizli anahtarın istemciye girmemesi | Derleme yasağı var | `--deny-capability network` |
 
 v1 köprüsü vanilla JavaScript olarak kalır. Nox ağacı ve durumu üretir. JS, DOM’u ve aynı köken `fetch`i yapar. Threads ve TCP köprüsü v1 şartı değildir.

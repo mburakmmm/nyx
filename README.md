@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.13 · **License:** MIT · **Requires Nox ≥ 2.1.186** (CI **2.1.186**)  
+**Version:** 0.30.14 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.13"
+      "ref": "v0.30.14"
     }
   ]
 }
@@ -172,6 +172,11 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.30.14 — Nox 2.2.113 (not 1.0)
+- Requires **Nox ≥ 2.2.113** (CI installs **2.2.113**). HTTP/3 stays off
+- SMTP STARTTLS failure text is `TlsCertificateNotVerified` on the fake server path
+- `Connection.execute` runs every statement in the string on current Nox; one-statement UI migrations stay
 
 ### 0.30.13 — Nox 2.1.186 (not 1.0)
 - Still requires **Nox ≥ 2.1.186**. HTTP/3 stays off
@@ -485,7 +490,7 @@ Query preservation, header tracking, CSRF/session, jobs reclaim, storage/redirec
 
 ## Platform limits (Nox)
 
-- Requires **Nox ≥ 2.1.186** (CI **2.1.186**): Windows HTTP/2, decoded `gzip`/`deflate` downloads, plus the 0.26 base64 and Postgres error surface
+- Requires **Nox ≥ 2.2.113** (CI **2.2.113**). HTTP/3 stays off. Windows HTTP/2 and decoded `gzip`/`deflate` downloads remain
 - Boot once; `NYX_AUTO_MIGRATE=0` in production; see [docs/DEPLOY.md](docs/DEPLOY.md)
 - Multicore: `NYX_WORKERS>1` → `serve_multicore*`; `--release` + `NOX_POOL_WORKERS` for shared pool
 - Metrics: process-wide locked SharedBuffer (not module-global `int++`)
