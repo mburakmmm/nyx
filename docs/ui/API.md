@@ -1,15 +1,119 @@
 # Nyx UI yüzeyi
 
-Tel `nyx.ui.wire_version()` ile `nyx-ui 1` olur. `protocol` adı Nox’ta tanımlayıcı değildir. Paket sürümü `VERSION` dosyasındadır. Çizim kökü `root()` anahtarı `root` olan düğümdür. `render` teli döndürür. `frame` onu basar ve açık çerçeve sayısını `frame_limit` ile sınırlar.
+Tel `nyx.ui.wire_version()` ile `nyx-ui 1` olur. Paket sürümü `VERSION` dosyasındadır; ikisi aynı sayı değildir. Uyumsuz ilk satır `nyx ui protokolü uyumsuz` hatası verir. Yarım tel `nyx ui protokolü yarım` olur. Bozuk `N` satırı `N satırı bozuk` olur.
+
+Çizim kökü `root()` — anahtar `root` olan düğümdür. `render` teli döndürür. `frame` teli basar ve açık çerçeve sayısını `frame_limit` (8) ile sınırlar. Aşım `yeniden çizim sınırı`dır.
+
+Hızlı başlangıç: `docs/ui/QUICKSTART.md` / `QUICKSTART.tr.md`. İskelet: `templates/ui/`.
+
+## Statik çizim
+
+```nox
+import nyx.ui
+from nyx.ui import Node
+
+page: Node = nyx.ui.root()
+nyx.ui.heading(page, "Merhaba", 1, "title")
+nyx.ui.text(page, "Nyx UI", "lead")
+nyx.ui.button(page, "Tamam", "ok", "save")
+card: Node = nyx.ui.box(page, "card")
+nyx.ui.text(card, "<script>alert(1)</script>", "raw")
+print(nyx.ui.render(page))
+```
+
+Metin DOM’a `textContent` ile basılır. `innerHTML` yoktur.
+
+## Olay ve durum
+
+Olay satırı `nyx.ui_session.poll_event` ile gelir. Türler `click`, `input`, `nav`, `stop`. Adres `http://nyx-ui.invalid/event` dir; host onu tamamlar. Olay kimliği harf, rakam, `-`, `_` olur. Fonksiyon köprüye geçmez.
+
+```nox
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class State:
+    n: int
+    def __init__(self: State) -> None:
+        self.n = 0
+
+def view(state: State) -> Node:
+    page: Node = nyx.ui.root()
+    nyx.ui.heading(page, "Sayaç " + str(state.n), 1, "title")
+    nyx.ui.button(page, "Artır", "inc", "plus")
+    return page
+
+def run() -> None:
+    state: State = State()
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        if ev.kind == "click" and ev.name == "inc":
+            state.n = state.n + 1
+
+run()
+```
+
+Derleme: `noxc build --target wasm32-freestanding --asyncify <sayfa.nox> -o <sayfa.wasm>`.
+
+## Yerleşim ve form
 
 Yerleşim: `text`, `heading`, `button`, `field`, `secret`, `number`, `choice`, `option`, `check`, `label`, `error`, `box`, `row`, `column`, `grid`, `sidebar`, `tabs`, `tab`, `panel`, `modal`.
 
-Veri: `sheet`, `line`, `head_cell`, `cell`, `meter`, `status`, `bars`, `bar`. Çubuk düzeyi 0 ile 100 arasındadır. Grafik paketi yoktur.
+```nox
+form: Node = nyx.ui.column(page, "form")
+nyx.ui.label(form, "Başlık", "title", "title_label")
+nyx.ui.field(form, title, "title", "title")
+nyx.ui.error(form, "başlık gerekli", "title", "title_err")
+nyx.ui.number(form, count, "count", "count")
+box: Node = nyx.ui.choice(form, kind, "kind", "kind")
+nyx.ui.option(box, "Arşiv", "archive", "archive")
+nyx.ui.check(form, "Onay", 1, "ok", "ok")
+nyx.ui.button(form, "Kaydet", "save", "save")
+```
 
-Geçmiş: `history`, `navigate`, `replace_route`, `nav_state`. Yol bir olay kimliğidir. Eğik çizgi `UiError` olur.
+`label` / `error` hedefi alanın `key` değeridir. `modal(parent, open, event, key)` — `open != 0` açık demektir.
 
-Olay satırı `nyx.ui_session.poll_event` ile gelir. Türler `click`, `input`, `nav`, `stop`. Adres `http://nyx-ui.invalid/event` dir ve host onu tamamlar.
+## Gezinme
 
-Ağ `nyx.ui_net` içindedir. `get_session` ve `post_rpc` aynı köken sözleşmesini kullanır. Kayıtlı sunucu işlemleri `session.login`, `session.logout`, `notes.list`, `notes.create`, `notes.delete`, `board.page`.
+`history()`, `navigate(path)`, `replace_route(path)`, `nav_state()`. Yol bir olay kimliğidir; eğik çizgi `UiError` olur. Kabuk yolu `?r=` sorgu parametresidir.
 
-Uyumsuz ilk satır `nyx ui protokolü uyumsuz` hatası verir. Yarım tel `nyx ui protokolü yarım` olur. Bozuk `N` satırı `N satırı bozuk` olur.
+```nox
+nyx.ui.history()
+nyx.ui.navigate("form")
+```
+
+`nav` olayı yolu yazar ve yeni kayıt itmez. Tıklama `navigate` ile kayıt iter.
+
+## Veri
+
+`sheet`, `line`, `head_cell`, `cell`, `meter`, `status`, `bars`, `bar`. Çubuk düzeyi 0–100. Grafik paketi yoktur.
+
+```nox
+table: Node = nyx.ui.sheet(page, "notes")
+hdr: Node = nyx.ui.line(table, "hdr")
+nyx.ui.head_cell(hdr, "Başlık", "sort_title", 1, "h_title")
+row: Node = nyx.ui.line(table, "r1")
+nyx.ui.cell(row, "alfa", "c_title")
+nyx.ui.meter(page, "4 / 20", 20, "cap")
+nyx.ui.status(page, "sayfa 1, 4 not", "st")
+chart: Node = nyx.ui.bars(page, "lens")
+nyx.ui.bar(chart, "alfa", 24, "b1")
+```
+
+`head_cell` işaret: `0` yok, `1` artan, `2` azalan.
+
+## Ağ ve RPC
+
+`nyx.ui_net`: `get_session`, `post_rpc` — aynı köken. İstemci yalnız `http://nyx-ui.invalid/...` ister; host sayfa kökenine çevirir.
+
+Kayıtlı sunucu işlemleri: `session.login`, `session.logout`, `notes.list`, `notes.create`, `notes.delete`, `board.page`. Liste dışı ad `404` `kayitli degil`. `nyx.db` / `nyx.auth` istemci wasm grafiğinde yoktur.
+
+Kurulum sunucuda: `nyx.ui_rpc.install(application)`.
+
+## Hata türü
+
+`nyx.ui.UiError` — bilinmeyen düğüm, yinelenen kardeş anahtarı, geçersiz olay/yol, yeniden çizim sınırı.

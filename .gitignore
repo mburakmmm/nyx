@@ -12,6 +12,8 @@ examples/ui/*.wasm
 examples/ui/*.ll
 examples/ui-spike/*.wasm
 examples/ui-spike/*.ll
+templates/ui/*.wasm
+templates/ui/*.ll
 
 benchmarks/results/
 benchmarks/fastify/node_modules/

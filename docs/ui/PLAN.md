@@ -194,7 +194,7 @@ Doğrulama, 16 Kasım 2026, bu makinede Node v26.13.0. `noxc run --target wasm32
 
 Kapı: mevcut Nyx testleri yeşil. Üretim paketi geliştirme bağımlılığı taşımaz. Protokol sürümü paket sürümünden ayrıdır. Uyumsuz istemci anlaşılır hata verir. Kapı geçti.
 
-Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.14`. Kayıt, CI yeşil olduktan sonra yapılır.
+Tel `nyx.ui.wire_version()` ile `nyx-ui 1` dir. Paket etiketi `v0.30.15`. Kayıt, CI yeşil olduktan sonra yapılır.
 
 - [x] Güvenlik notu, örnek deploy, CI’de WASM derlemesi ve tarayıcı
 - [x] Sürüm notu. Kayıt yayını beş iş yeşilken ve ayrıca istenince
@@ -226,17 +226,18 @@ Kapı: pin **2.2.113**, taşınabilir + `tests/ui` yeşil, altı CI işi yeşil,
 
 - [x] CI / install pin `v2.2.113`
 - [x] SMTP `TlsCertificateNotVerified`, sınır 2.12–2.14 kapalı notu
-- [ ] Commit, `v0.30.14` etiketi, push
-- [ ] Altı iş yeşil
-- [ ] Kayıt yayını
+- [x] Commit, `v0.30.14` etiketi, push
+- [x] Altı iş yeşil (`46294636229`)
+- [x] Kayıt yayını (`noxc publish --ref v0.30.14`)
 
 ### Faz 9 — DX
 
-Kapı: geliştirici tek Nox sayfayı belgedeki komutlarla derleyip tarayıcıda açar. HTML/CSS/JS yazmaz.
+Kapı: geliştirici tek Nox sayfayı belgedeki komutlarla derleyip tarayıcıda açar. HTML/CSS/JS yazmaz. Kapı geçti — paket `v0.30.15`.
 
-- [ ] 5 dakikalık UI quickstart (TR + EN)
-- [ ] Şablon veya örnek app iskeleti
-- [ ] `docs/ui/API.md` yüzeyi örneklerle genişler (ayrı RFC dosyası şart değil)
+- [x] 5 dakikalık UI quickstart (TR + EN)
+- [x] Şablon veya örnek app iskeleti (`templates/ui/`)
+- [x] `docs/ui/API.md` yüzeyi örneklerle genişler (ayrı RFC dosyası şart değil)
+- [x] Commit, etiket, CI, kayıt (`v0.30.15`)
 
 ### Faz 10 — v1.1 yüzey
 

@@ -1,0 +1,43 @@
+# Starter interactive page. Author writes Nox only.
+# Build from the Nyx repository root:
+#   noxc build --target wasm32-freestanding --asyncify templates/ui/page.nox -o templates/ui/page.wasm
+# Serve the repo root, then open templates/ui/index.html.
+
+import nyx.ui
+import nyx.ui_session
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class State:
+    n: int
+    name: str
+
+    def __init__(self: State) -> None:
+        self.n = 0
+        self.name = ""
+
+def view(state: State) -> Node:
+    page: Node = nyx.ui.root()
+    nyx.ui.heading(page, "Sayaç " + str(state.n), 1, "title")
+    nyx.ui.text(page, state.name, "echo")
+    nyx.ui.label(page, "Ad", "name", "name_label")
+    nyx.ui.field(page, state.name, "name", "name")
+    nyx.ui.button(page, "Artır", "inc", "plus")
+    return page
+
+def apply(state: State, ev: Event) -> None:
+    if ev.kind == "click" and ev.name == "inc":
+        state.n = state.n + 1
+    if ev.kind == "input" and ev.name == "name":
+        state.name = ev.value
+
+def run() -> None:
+    state: State = State()
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

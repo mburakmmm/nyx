@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için Rails kapsamlı, batteries-included web framework.**  
 Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…). Ergonomi hâlâ yaklaşıyor — aşağıdaki typed API’leri tercih edin.
 
-**Sürüm:** 0.30.14 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Sürüm:** 0.30.15 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
 İç importlar paket adı `nyx` (Nox ≥ 1.12.1: tüketicinin `requires[].alias`ı farklı olabilir).
 
 ---
@@ -24,7 +24,7 @@ Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.14"
+      "ref": "v0.30.15"
     }
   ]
 }
@@ -41,6 +41,10 @@ noxc fetch && noxc run main.nox
 ```
 
 ---
+
+## Nyx UI
+
+İsteğe bağlı, Nox ile yazılan tarayıcı UI’si (tel `nyx-ui 1`; paket sürümünden ayrı). Beş dakika: [`docs/ui/QUICKSTART.tr.md`](docs/ui/QUICKSTART.tr.md) · English: [`docs/ui/QUICKSTART.md`](docs/ui/QUICKSTART.md). İskelet: [`templates/ui/`](templates/ui/). Yüzey: [`docs/ui/API.md`](docs/ui/API.md).
 
 ## Hızlı başlangıç
 
@@ -165,6 +169,11 @@ Argv ayrıştırması Rune `Command` / `CliApp`. Dosya üretimi Nox. Windows’t
 ---
 
 ## Sürüm notları
+
+### 0.30.15 — Nox 2.2.113 (1.0 değil)
+- **Nox ≥ 2.2.113**. HTTP/3 kapalı
+- UI DX: `docs/ui/QUICKSTART.md` / `QUICKSTART.tr.md`, `templates/ui/` iskeleti, genişletilmiş `docs/ui/API.md`
+- Tel `nyx-ui 1` kalır
 
 ### 0.30.14 — Nox 2.2.113 (1.0 değil)
 - **Nox ≥ 2.2.113** (CI **2.2.113**). HTTP/3 kapalı

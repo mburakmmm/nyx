@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.14 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.30.15 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.14"
+      "ref": "v0.30.15"
     }
   ]
 }
@@ -41,6 +41,10 @@ noxc fetch && noxc run main.nox
 ```
 
 ---
+
+## Nyx UI
+
+Optional Nox-authored browser UI (`nyx-ui 1` wire, separate from the package version). Five-minute path: [`docs/ui/QUICKSTART.md`](docs/ui/QUICKSTART.md) · Turkish: [`docs/ui/QUICKSTART.tr.md`](docs/ui/QUICKSTART.tr.md). Starter: [`templates/ui/`](templates/ui/). Surface: [`docs/ui/API.md`](docs/ui/API.md).
 
 ## Quick start
 
@@ -172,6 +176,11 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.30.15 — Nox 2.2.113 (not 1.0)
+- Requires **Nox ≥ 2.2.113**. HTTP/3 stays off
+- UI DX: `docs/ui/QUICKSTART.md` / `QUICKSTART.tr.md`, `templates/ui/` starter, expanded `docs/ui/API.md`
+- Wire stays `nyx-ui 1`
 
 ### 0.30.14 — Nox 2.2.113 (not 1.0)
 - Requires **Nox ≥ 2.2.113** (CI installs **2.2.113**). HTTP/3 stays off
