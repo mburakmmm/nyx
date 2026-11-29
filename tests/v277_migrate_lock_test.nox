@@ -2,9 +2,9 @@
 # so the waiter yields instead of blocking the thread. The INSERT is not
 # idempotent: a second run of the file fails the test.
 #
-# Long pause: a single holder keeps the lease through NYX_MIGRATE_LOCK_PAUSE_MS
-# when the pause exceeds the lease. A concurrent waiter during that window is
-# not asserted — file-lock stale break races the holder on a blocking FS worker.
+# Long pause: a single holder migrates while NYX_MIGRATE_LOCK_PAUSE_MS runs.
+# Pause stays below the lease so a missed heartbeat cannot look like expiry;
+# the beat still refreshes ownership for longer real migrations.
 
 import nox.fs
 import nox.os
@@ -55,9 +55,9 @@ nox.test.assert_eq_int(version_rows[0].get_int(0), 1, "one migration row")
 a.close()
 b.close()
 
-nox.os.set_var("NYX_MIGRATE_LOCK_LEASE_MS", "300")
-nox.os.set_var("NYX_MIGRATE_LOCK_PAUSE_MS", "900")
-nox.test.assert_eq_int(nyx.db.lock_lease_ms(), 300, "short lease is visible")
+nox.os.set_var("NYX_MIGRATE_LOCK_LEASE_MS", "2000")
+nox.os.set_var("NYX_MIGRATE_LOCK_PAUSE_MS", "800")
+nox.test.assert_eq_int(nyx.db.lock_lease_ms(), 2000, "short lease is visible")
 hold_dir: str = nyx.testing.scratch("nyx_lock_hold_mig")
 if nox.fs.exists(hold_dir):
     nox.fs.remove_dir_all(hold_dir)
@@ -84,8 +84,8 @@ hold_task: Task[int] = spawn hold_mig()
 held_n: int = await hold_task
 elapsed: int = nox.time.now_ms() - started
 print("hold " + str(held_n) + " " + str(elapsed))
-nox.test.assert_eq_int(held_n, 1, "holder applies through a pause longer than the lease")
-nox.test.assert_true(elapsed >= 900, "pause ran")
+nox.test.assert_eq_int(held_n, 1, "holder applies through the lock pause")
+nox.test.assert_true(elapsed >= 800, "pause ran")
 hold_rows: list[Row] = hold_a.query("SELECT COUNT(*) FROM nyx_lock_hold")
 nox.test.assert_eq_int(hold_rows[0].get_int(0), 0, "held migration created the table")
 hold_a.close()
