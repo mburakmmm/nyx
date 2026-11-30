@@ -500,6 +500,7 @@ jobs:
         run: |
           node tests/ui/cancel_policy_test.mjs
           node benchmarks/ui/run.mjs
+          node benchmarks/ui/dom_bench.mjs
 
       - name: Install Playwright Chromium and Firefox
         run: |

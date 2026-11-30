@@ -4,6 +4,7 @@
 import nox.fs
 import nox.json
 import nox.strings
+import nox.time
 import nyx.base64
 import nyx.csrf
 import nyx.ctrl
@@ -25,8 +26,11 @@ from nyx.ui_rpc_reg import Registry
 
 _UPLOAD_MAX: int = 65536
 _UPLOAD_STREAM_MAX: int = 8388608
+_UPLOAD_CHUNK_MAX: int = 262144
 _STORAGE_ROOT: str = "examples/ui/db/files"
+_STAGING_ROOT: str = "examples/ui/db/upload_staging"
 _registry: Registry = nyx.ui_rpc_reg.create()
+_bound: int = 0
 
 def _ada_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$mfyH9ExxDTnVhBto5sUtTYqkNjah5EQomkz/WO9kPHc$wCOXhvlNlLMk59N1vSrCurC+p5t6uZKvMQDpza8HCPU"
@@ -115,7 +119,12 @@ def _envelope_files(secret: str, user: str, gen: int, notes: str, files: str, er
 def _json(status: int, body: str) -> HttpResponse:
     return nyx.ctrl.json(status, body)
 
+def _ensure_schema(db: Connection) -> None:
+    db.execute("CREATE TABLE IF NOT EXISTS ui_idem (owner TEXT NOT NULL, op TEXT NOT NULL, key TEXT NOT NULL, status INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (owner, op, key))")
+    db.execute("CREATE TABLE IF NOT EXISTS ui_uploads (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, path TEXT NOT NULL)")
+
 def _seed(db: Connection) -> None:
+    _ensure_schema(db)
     rows: list[Row] = db.query("SELECT COUNT(*) FROM ui_users")
     if len(rows) > 0 and rows[0].get_int(0) > 0:
         return
@@ -191,6 +200,16 @@ def _file_for(target: str) -> str:
         return "ui/runtime/protocol.js"
     if path == "/ui/runtime/reconciler.js":
         return "ui/runtime/reconciler.js"
+    if path == "/ui/runtime/elements.js":
+        return "ui/runtime/elements.js"
+    if path == "/ui/runtime/sync.js":
+        return "ui/runtime/sync.js"
+    if path == "/ui/runtime/tree.js":
+        return "ui/runtime/tree.js"
+    if path == "/ui/runtime/cancel.js":
+        return "ui/runtime/cancel.js"
+    if path == "/ui/runtime/upload.js":
+        return "ui/runtime/upload.js"
     if path == "/ui/runtime/host.js":
         return "ui/runtime/host.js"
     if path == "/ui/runtime/ui-worker.js":
@@ -408,6 +427,130 @@ def _parse_int(s: str) -> int:
         return -1
     return -1
 
+def _new_upload_id() -> str:
+    return "u" + str(nox.time.now_ms()) + "-" + str(len(_STAGING_ROOT))
+
+def _upload_begin(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    owner: str = _owner()
+    secret: str = application.config.secret_key
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
+    name: str = _field(v, "name")
+    if len(name) == 0 or len(name) > 120:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    if not nox.fs.exists(_STAGING_ROOT):
+        nox.fs.create_dir_all(_STAGING_ROOT)
+    uid: str = _new_upload_id()
+    path: str = _STAGING_ROOT + "/" + uid + ".part"
+    nox.fs.write_string(path, "")
+    stmt: Statement = application.db.prepare("INSERT INTO ui_uploads (id, owner, name, size, path) VALUES (?, ?, ?, 0, ?)")
+    stmt.bind_str(0, uid)
+    stmt.bind_str(1, owner)
+    stmt.bind_str(2, name)
+    stmt.bind_str(3, path)
+    stmt.execute()
+    base: str = _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "")
+    n: int = len(base)
+    return _json(200, base[0:n - 1] + ",\"upload_id\":" + nox.json.dump_string(uid) + "}")
+
+def _upload_chunk(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    owner: str = _owner()
+    secret: str = application.config.secret_key
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
+    uid: str = _field(v, "upload_id")
+    payload: str = _field(v, "content_b64")
+    if len(uid) == 0 or len(payload) == 0:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    found: Statement = application.db.prepare("SELECT owner, size, path FROM ui_uploads WHERE id = ?")
+    found.bind_str(0, uid)
+    rows: list[Row] = found.query()
+    if len(rows) == 0 or rows[0].get_str(0) != owner:
+        return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
+    try:
+        raw: str = nyx.base64.decode(payload)
+    except Base64Error:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    if len(raw) == 0 or len(raw) > _UPLOAD_CHUNK_MAX:
+        return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "parca buyuk"))
+    size: int = rows[0].get_int(1) + len(raw)
+    if size > _UPLOAD_STREAM_MAX:
+        return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
+    path: str = rows[0].get_str(2)
+    nox.fs.append_string(path, raw)
+    upd: Statement = application.db.prepare("UPDATE ui_uploads SET size = ? WHERE id = ? AND owner = ?")
+    upd.bind_int(0, size)
+    upd.bind_str(1, uid)
+    upd.bind_str(2, owner)
+    upd.execute()
+    return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
+
+def _upload_commit(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    owner: str = _owner()
+    secret: str = application.config.secret_key
+    if len(owner) == 0:
+        return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
+    uid: str = _field(v, "upload_id")
+    found: Statement = application.db.prepare("SELECT owner, name, size, path FROM ui_uploads WHERE id = ?")
+    found.bind_str(0, uid)
+    rows: list[Row] = found.query()
+    if len(rows) == 0 or rows[0].get_str(0) != owner:
+        return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
+    path: str = rows[0].get_str(3)
+    name: str = rows[0].get_str(1)
+    if not nox.fs.exists(path):
+        return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
+    raw: str = nox.fs.read_to_string(path)
+    resp: HttpResponse = _store_owned(application, owner, name, raw, gen)
+    nox.fs.remove_file(path)
+    kill: Statement = application.db.prepare("DELETE FROM ui_uploads WHERE id = ? AND owner = ?")
+    kill.bind_str(0, uid)
+    kill.bind_str(1, owner)
+    kill.execute()
+    return resp
+
+def _idem_scope(op: str, v: JsonValue) -> str:
+    owner: str = _owner()
+    if len(owner) > 0:
+        return owner
+    if op == "session.login":
+        return "login:" + _field(v, "name")
+    return "anon"
+
+def _idem_before(application: Application, v: JsonValue, op: str, gen: int) -> HttpResponse | None:
+    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
+        return None
+    key: str = _field(v, "idem")
+    if len(key) == 0 or len(key) > 128:
+        return None
+    scope: str = _idem_scope(op, v)
+    stmt: Statement = application.db.prepare("SELECT status, body FROM ui_idem WHERE owner = ? AND op = ? AND key = ?")
+    stmt.bind_str(0, scope)
+    stmt.bind_str(1, op)
+    stmt.bind_str(2, key)
+    rows: list[Row] = stmt.query()
+    if len(rows) == 0:
+        return None
+    return _json(rows[0].get_int(0), rows[0].get_str(1))
+
+def _idem_after(application: Application, v: JsonValue, op: str, gen: int, resp: HttpResponse) -> HttpResponse:
+    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
+        return resp
+    key: str = _field(v, "idem")
+    if len(key) == 0 or len(key) > 128:
+        return resp
+    if resp.status < 200 or resp.status >= 300:
+        return resp
+    scope: str = _idem_scope(op, v)
+    stmt: Statement = application.db.prepare("INSERT OR IGNORE INTO ui_idem (owner, op, key, status, body) VALUES (?, ?, ?, ?, ?)")
+    stmt.bind_str(0, scope)
+    stmt.bind_str(1, op)
+    stmt.bind_str(2, key)
+    stmt.bind_int(3, resp.status)
+    stmt.bind_str(4, resp.body)
+    stmt.execute()
+    return resp
+
 def _rpc_catalog(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     secret: str = application.config.secret_key
     base: str = _envelope(secret, _owner(), gen, "", "")
@@ -415,7 +558,7 @@ def _rpc_catalog(application: Application, v: JsonValue, gen: int) -> HttpRespon
     return _json(200, base[0:n - 1] + ",\"ops\":" + nyx.ui_rpc_reg.ops_json(_registry) + "}")
 
 def _bind_registry() -> None:
-    if len(_registry.ops) > 0:
+    if _bound != 0:
         return
     nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login)
     nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
@@ -425,7 +568,14 @@ def _bind_registry() -> None:
     nyx.ui_rpc_reg.register(_registry, "board.page", 0, _board)
     nyx.ui_rpc_reg.register(_registry, "files.list", 0, _files_list_rpc)
     nyx.ui_rpc_reg.register(_registry, "files.upload", 1, _upload)
+    nyx.ui_rpc_reg.register(_registry, "files.upload_begin", 1, _upload_begin)
+    nyx.ui_rpc_reg.register(_registry, "files.upload_chunk", 1, _upload_chunk)
+    nyx.ui_rpc_reg.register(_registry, "files.upload_commit", 1, _upload_commit)
     nyx.ui_rpc_reg.register(_registry, "rpc.catalog", 0, _rpc_catalog)
+    nyx.ui_rpc_reg.use_before(_registry, _idem_before)
+    nyx.ui_rpc_reg.use_after(_registry, _idem_after)
+    nyx.ui_rpc_reg.freeze(_registry)
+    _bound = 1
 
 def registry() -> Registry:
     _bind_registry()
@@ -433,7 +583,8 @@ def registry() -> Registry:
 
 def _rpc(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key
-    if len(ctx.request.body) > 4096:
+    # upload_chunk base64 ~256KiB ham → ~350KiB JSON
+    if len(ctx.request.body) > 400000:
         return _json(413, _envelope(secret, _owner(), 0, "", "govde buyuk"))
     try:
         v: JsonValue = nox.json.parse(ctx.request.body)
@@ -517,6 +668,8 @@ def install(application: Application) -> None:
     _bind_registry()
     if not nox.fs.exists(_STORAGE_ROOT):
         nox.fs.create_dir_all(_STORAGE_ROOT)
+    if not nox.fs.exists(_STAGING_ROOT):
+        nox.fs.create_dir_all(_STAGING_ROOT)
     application.router.get("/ui/session", _session_route(application))
     application.router.post("/ui/rpc", _rpc_route(application))
     application.router.post("/ui/upload", _upload_route(application))
@@ -547,6 +700,11 @@ def install(application: Application) -> None:
     application.router.get("/ui/runtime/mount.js", _serve_file)
     application.router.get("/ui/runtime/protocol.js", _serve_file)
     application.router.get("/ui/runtime/reconciler.js", _serve_file)
+    application.router.get("/ui/runtime/elements.js", _serve_file)
+    application.router.get("/ui/runtime/sync.js", _serve_file)
+    application.router.get("/ui/runtime/tree.js", _serve_file)
+    application.router.get("/ui/runtime/cancel.js", _serve_file)
+    application.router.get("/ui/runtime/upload.js", _serve_file)
     application.router.get("/ui/runtime/host.js", _serve_file)
     application.router.get("/ui/runtime/ui-worker.js", _serve_file)
     application.router.get("/ui/runtime/thread-host.js", _serve_file)

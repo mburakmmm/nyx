@@ -123,7 +123,17 @@ def post_rpc(body: str, csrf: str) -> HttpResponse:
     except HttpError:
         return _failed("ag")
 
-# Host, X-Nyx-File-Event ile seçilen dosyayı gövdeye ekler. En fazla 64 KiB.
+# Mutation için idempotency anahtarı gövdeye ekler (idem alanı).
+def post_rpc_idem(body: str, csrf: str, idem: str) -> HttpResponse:
+    if len(idem) == 0:
+        return post_rpc(body, csrf)
+    packed: str = body
+    if nox.strings.ends_with(body, "}"):
+        n: int = len(body)
+        packed = body[0:n - 1] + ",\"idem\":" + nox.json.dump_string(idem) + "}"
+    return post_rpc(packed, csrf)
+
+# Host, X-Nyx-File-Event ile seçilen dosyayı gövdeye ekler. Küçük dosya tek parça; büyük chunked.
 def post_upload(csrf: str, generation: int, file_event: str) -> HttpResponse:
     if len(file_event) == 0:
         return _failed("dosya yok")

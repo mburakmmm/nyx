@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS ui_uploads;
+DROP TABLE IF EXISTS ui_idem;

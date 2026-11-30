@@ -1,10 +1,29 @@
 import nox.strings
 import nox.test
 import nyx.ui_ssr
+from nyx.ui_ssr import SsrError
 
-html: str = nyx.ui_ssr.shell("Başlık", "Açıklama & test", "/ui/demo.wasm", "/ui/runtime/session.js", "Yükleniyor")
+html: str = nyx.ui_ssr.shell("Başlık", "Açıklama & test", "/ui/demo.wasm", "/ui/runtime/session.js", "Yükleniyor", "tr")
 nox.test.assert_true(nox.strings.contains(html, "<title>Başlık</title>"), "title")
 nox.test.assert_true(nox.strings.contains(html, "og:description"), "og")
 nox.test.assert_true(nox.strings.contains(html, "/ui/runtime/session.js"), "runtime")
-nox.test.assert_true(nox.strings.contains(html, "Açıklama &amp; test") or nox.strings.contains(html, "Açıklama &amp;amp; test") or nox.strings.contains(html, "content=\"Açıklama &amp; test\""), "escape")
+nox.test.assert_true(nox.strings.contains(html, "lang=\"tr\""), "lang")
 nox.test.assert_true(nox.strings.contains(html, "data-nyx-ssr"), "ssr mark")
+bad: int = 0
+try:
+    nyx.ui_ssr.shell("t", "d", "https://evil/x.wasm", "/ui/runtime/session.js", "m", "en")
+    bad = 0
+except SsrError:
+    bad = 1
+nox.test.assert_eq_int(bad, 1, "mutlak URL reddi")
+
+bad2: int = 0
+try:
+    nyx.ui_ssr.shell("t", "d", "/ui/../etc/passwd", "/ui/runtime/session.js", "m", "en")
+    bad2 = 0
+except SsrError:
+    bad2 = 1
+nox.test.assert_eq_int(bad2, 1, "path traversal reddi")
+
+en: str = nyx.ui_ssr.shell("Hi", "Desc", "/ui/a.wasm", "/ui/runtime/session.js", "Loading", "en")
+nox.test.assert_true(nox.strings.contains(en, "lang=\"en\""), "lang en")

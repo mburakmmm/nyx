@@ -8,7 +8,9 @@ function frame(n) {
   out += "N root column - - - 0\n";
   let i = 0;
   while (i < n) {
-    out += "N root/b" + i + " button " + escapeField("btn" + i) + " click " + escapeField("t" + i) + " 0\n";
+    const id = "root/b" + i;
+    out += "N " + id + " button " + escapeField("btn" + i) + " root click 0\n";
+    out += "T " + id + " " + escapeField("t" + i) + "\n";
     i += 1;
   }
   out += ".\n";

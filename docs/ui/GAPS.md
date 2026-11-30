@@ -28,3 +28,4 @@ Kaynak faz: **Faz 12**. Kapanış: **Faz 14**. Geniş modern UI: Faz 15–20. Re
 ## Geri besleme
 
 - Faz 36–45: runtime, registry, cancel, DX, benchmark, tema, upload, SSR, a11y, stable
+- 0.30.23: registry/SSR sertleştirme, idempotency, chunked upload, import watch, DOM bench

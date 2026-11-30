@@ -37,7 +37,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.22"
+    return "0.30.23"
 
 def templates_root() -> str:
     root: str = ""
@@ -162,26 +162,83 @@ def cmd_ui_build(page: str) -> int:
         print(e.message)
         return 1
 
+def _nyx_root() -> str:
+    root: str = ""
+    try:
+        root = nox.os.getenv("NYX_ROOT")
+    except OsError:
+        root = ""
+    if len(root) > 0:
+        return root
+    if nox.fs.is_file("ui.nox"):
+        return "."
+    try:
+        return templates_root()
+    except CliGenError:
+        return "."
+
+def _collect_nox_imports(path: str, seen: list[str], out: list[str]) -> None:
+    i: int = 0
+    while i < len(seen):
+        if seen[i] == path:
+            return
+        i = i + 1
+    seen.append(path)
+    if not nox.fs.is_file(path):
+        return
+    out.append(path)
+    text: str = nox.fs.read_to_string(path)
+    lines: list[str] = nox.strings.split(text, "\n")
+    li: int = 0
+    while li < len(lines):
+        line: str = nox.strings.trim(lines[li])
+        mod: str = ""
+        if nox.strings.starts_with(line, "import nyx."):
+            mod = nox.strings.trim(line[11:len(line)])
+        if nox.strings.starts_with(line, "from nyx."):
+            rest: str = line[9:len(line)]
+            cut: int = nox.strings.index_of(rest, " ")
+            if cut > 0:
+                mod = rest[0:cut]
+            else:
+                mod = nox.strings.trim(rest)
+        if len(mod) > 0:
+            # nyx.ui_net → ui_net.nox
+            file_path: str = _nyx_root() + "/" + nox.strings.replace(mod, ".", "/") + ".nox"
+            # package flat layout: nyx.ui_rpc → ui_rpc.nox
+            flat: str = _nyx_root() + "/" + mod + ".nox"
+            if nox.fs.is_file(flat):
+                _collect_nox_imports(flat, seen, out)
+            elif nox.fs.is_file(file_path):
+                _collect_nox_imports(file_path, seen, out)
+        li = li + 1
+
+def _watch_stamp(page: str) -> int:
+    seen: list[str] = []
+    files: list[str] = []
+    _collect_nox_imports(page, seen, files)
+    stamp: int = 0
+    i: int = 0
+    while i < len(files):
+        try:
+            meta: FileMetadata = nox.fs.metadata(files[i])
+            if meta.modified_ms > stamp:
+                stamp = meta.modified_ms
+        except FsError:
+            skip: int = 0
+        i = i + 1
+    return stamp
+
 def cmd_ui_dev(page: str) -> int:
     if not nox.fs.is_file(page):
         print("missing " + page)
         return 1
-    print("watching " + page + " (Ctrl+C to stop)")
-    last: int = -1
-    try:
-        meta: FileMetadata = nox.fs.metadata(page)
-        last = meta.modified_ms
-    except FsError:
-        last = -1
+    print("watching " + page + " + imports (Ctrl+C to stop)")
+    last: int = _watch_stamp(page)
     status: int = cmd_ui_build(page)
     while True:
         nox.time.sleep_ms(500)
-        now: int = last
-        try:
-            meta2: FileMetadata = nox.fs.metadata(page)
-            now = meta2.modified_ms
-        except FsError:
-            continue
+        now: int = _watch_stamp(page)
         if now != last:
             last = now
             print("rebuild " + page)

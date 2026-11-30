@@ -22,7 +22,7 @@ Olay/`fetch` yoksa `--asyncify` gerekmez (`hello.nox`).
 nyx ui dev path/to/page.nox
 ```
 
-mtime değişince yeniden derler (500 ms örnekleme). Statik/UI sunucu ayrı terminalde (`noxc run examples/ui/server.nox`).
+Sayfa ve `import nyx.*` / `from nyx.*` ile çözülen yerel `.nox` bağımlılıklarının mtime’ı izlenir (500 ms). Statik/UI sunucu ayrı terminalde (`noxc run examples/ui/server.nox`).
 
 ## Elle hot-ish
 

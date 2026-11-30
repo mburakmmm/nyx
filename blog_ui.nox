@@ -178,13 +178,17 @@ def _list_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     return _list(application, gen)
 
 def _bind_registry() -> None:
+    if nyx.ui_rpc_reg.is_frozen(_registry):
+        return
     if len(_registry.ops) > 0:
+        nyx.ui_rpc_reg.freeze(_registry)
         return
     nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login)
     nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
     nyx.ui_rpc_reg.register(_registry, "posts.list", 0, _list_rpc)
     nyx.ui_rpc_reg.register(_registry, "posts.create", 1, _create)
     nyx.ui_rpc_reg.register(_registry, "posts.delete", 1, _delete)
+    nyx.ui_rpc_reg.freeze(_registry)
 
 def _rpc(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key

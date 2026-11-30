@@ -4,49 +4,15 @@
 
 import { NoxExit } from "./host.js";
 import { escapeField, patchTree, readHost, splitFrames } from "./mount.js";
+import { ensureIdempotency, isCancellableFetch } from "./cancel.js";
+import { uploadFileChunked } from "./upload.js";
+
+export { isCancellableFetch } from "./cancel.js";
 
 export const EVENT_URL = "http://nyx-ui.invalid/event";
 const UI_ORIGIN = "http://nyx-ui.invalid";
 const ABI = 1;
 const QUEUE_LIMIT = 64;
-
-/** Read ops iptal edilebilir; mutation (yazma) olay kuyruğuyla iptal edilmez. */
-const MUTATE_OPS = new Set([
-  "session.login",
-  "session.logout",
-  "notes.create",
-  "notes.delete",
-  "posts.create",
-  "posts.delete",
-  "files.upload",
-  "files.upload_begin",
-  "files.upload_chunk",
-  "files.upload_commit",
-]);
-
-export function isCancellableFetch(url, req) {
-  let path = "";
-  try {
-    path = new URL(url).pathname;
-  } catch {
-    return false;
-  }
-  if (path === "/ui/upload" || path.indexOf("/ui/upload/") === 0) return false;
-  const method = (req.method || "GET").toUpperCase();
-  if (method === "GET" || method === "HEAD") return true;
-  if ((path === "/ui/rpc" || path.endsWith("/ui/rpc")) && req.hasBody) {
-    try {
-      const text = typeof req.body === "string" ? req.body : new TextDecoder().decode(req.body);
-      const op = JSON.parse(text).op;
-      if (typeof op === "string" && MUTATE_OPS.has(op)) return false;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
-
 
 const encoder = new TextEncoder();
 const empty = new Uint8Array(0);
@@ -117,7 +83,9 @@ function bytesToBase64(bytes) {
 async function sameOriginFetch(url, req, signal, files) {
   const headers = headerLines(req.headers);
   const init = { method: req.method || "GET", headers, signal };
-  if (req.hasBody && req.method !== "GET" && req.method !== "HEAD") init.body = req.body;
+  if (req.hasBody && req.method !== "GET" && req.method !== "HEAD") {
+    init.body = ensureIdempotency(req.body);
+  }
   const target = new URL(url);
   if ((target.pathname === "/ui/upload" || target.pathname === "/ui/upload/stream") && req.method === "POST") {
     const eventName = headers["X-Nyx-File-Event"] || headers["x-nyx-file-event"] || "";
@@ -141,35 +109,31 @@ async function sameOriginFetch(url, req, signal, files) {
         body: encoder.encode("{\"ok\":false,\"error\":\"dosya buyuk\",\"generation\":0}"),
       };
     }
-    // Küçük dosya: tek JSON (geri uyum). Büyük: binary stream gövdesi.
-    if (file.size <= 65536 && target.pathname === "/ui/upload") {
+    let parsed = {};
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(req.body));
+    } catch {
+      parsed = {};
+    }
+    // Küçük: tek JSON. Büyük: 256 KiB chunk RPC (tam gövde bellekte tutulmaz).
+    if (file.size <= 65536) {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      let parsed = {};
-      try {
-        parsed = JSON.parse(new TextDecoder().decode(req.body));
-      } catch {
-        parsed = {};
-      }
       parsed.op = "files.upload";
       parsed.name = file.name;
       parsed.content_b64 = bytesToBase64(bytes);
-      init.body = encoder.encode(JSON.stringify(parsed));
+      init.body = ensureIdempotency(encoder.encode(JSON.stringify(parsed)));
       headers["Content-Type"] = "application/json";
-    } else {
-      let parsed = {};
-      try {
-        parsed = JSON.parse(new TextDecoder().decode(req.body));
-      } catch {
-        parsed = {};
-      }
-      target.pathname = "/ui/upload/stream";
-      init.headers = headers;
-      headers["Content-Type"] = "application/octet-stream";
-      headers["X-Nyx-File-Name"] = encodeURIComponent(file.name);
-      if (parsed.csrf) headers["X-CSRF-Token"] = parsed.csrf;
-      if (parsed.generation != null) headers["X-Nyx-Generation"] = String(parsed.generation);
-      init.body = file;
+      target.pathname = "/ui/rpc";
       url = target.toString();
+    } else {
+      return uploadFileChunked(
+        target.origin,
+        file,
+        parsed.csrf || headers["X-CSRF-Token"] || headers["x-csrf-token"] || "",
+        parsed.generation || 0,
+        req.id,
+        signal
+      );
     }
   }
   if (typeof document !== "undefined") init.credentials = "same-origin";

@@ -556,3 +556,17 @@ Kapı: API/RELEASE/VERSION; etiket + kayıt. Kapı geçti.
 ### Bilinçli dışarı (36–45)
 
 Skia; canvas virtualizer; serbest CSS; hot reload (yalnız hot-ish); tam SSR hydration parity.
+
+## Sertleştirme (0.30.23)
+
+Analiz kapısı: registry güvenliği, SSR kaçış, idempotency, chunked upload, import watch, runtime bölme, DOM bench.
+
+- [x] Changelog 0.30.21 geri + 0.30.22/23
+- [x] Registry duplicate/freeze/`ops_json` escape
+- [x] SSR JS escape + `lang` + path
+- [x] Mutation `idem`
+- [x] `ui dev` import izleme
+- [x] runtime elements/sync/tree/cancel/upload
+- [x] chunked upload
+- [x] DOM patchTree benchmark
+- [x] `0.30.23` yayın

@@ -4,6 +4,9 @@
 import nox.fs
 import nox.strings
 
+class SsrError(Exception):
+    pass
+
 def escape_attr(value: str) -> str:
     out: str = ""
     i: int = 0
@@ -15,6 +18,8 @@ def escape_attr(value: str) -> str:
             out = out + "&quot;"
         elif ch == "<":
             out = out + "&lt;"
+        elif ch == "'":
+            out = out + "&#39;"
         else:
             out = out + ch
         i = i + 1
@@ -36,19 +41,83 @@ def escape_text(value: str) -> str:
         i = i + 1
     return out
 
+def escape_js_string(value: str) -> str:
+    out: str = ""
+    i: int = 0
+    while i < len(value):
+        ch: str = value[i]
+        code: int = nox.strings.byte_at(value, i)
+        if ch == "\\":
+            out = out + "\\\\"
+        elif ch == "\"":
+            out = out + "\\\""
+        elif ch == "'":
+            out = out + "\\'"
+        elif ch == "\n":
+            out = out + "\\n"
+        elif ch == "\r":
+            out = out + "\\r"
+        elif ch == "\t":
+            out = out + "\\t"
+        elif ch == "<":
+            out = out + "\\u003c"
+        elif ch == ">":
+            out = out + "\\u003e"
+        elif ch == "&":
+            out = out + "\\u0026"
+        elif code < 32:
+            out = out + "\\uFFFD"
+        else:
+            out = out + ch
+        i = i + 1
+    return out
+
+def _safe_path(path: str, label: str) -> str:
+    if len(path) == 0:
+        raise SsrError(label + " bos")
+    if nox.strings.contains(path, "://"):
+        raise SsrError(label + " mutlak URL olamaz")
+    if nox.strings.contains(path, ".."):
+        raise SsrError(label + " gecersiz")
+    if not nox.strings.starts_with(path, "/"):
+        raise SsrError(label + " / ile baslamali")
+    if nox.strings.contains(path, "\"") or nox.strings.contains(path, "'") or nox.strings.contains(path, "\n"):
+        raise SsrError(label + " gecersiz karakter")
+    return path
+
+def _safe_lang(lang: str) -> str:
+    if len(lang) < 2 or len(lang) > 16:
+        raise SsrError("lang gecersiz")
+    i: int = 0
+    while i < len(lang):
+        b: int = nox.strings.byte_at(lang, i)
+        ok: bool = False
+        if b >= 97 and b <= 122:
+            ok = True
+        if b >= 65 and b <= 90:
+            ok = True
+        if b == 45 or b == 95:
+            ok = True
+        if not ok:
+            raise SsrError("lang gecersiz")
+        i = i + 1
+    return lang
+
 def shell(
     title: str,
     description: str,
     wasm_path: str,
     session_module: str,
-    body_mark: str
+    body_mark: str,
+    lang: str
 ) -> str:
     t: str = escape_text(title)
     d: str = escape_attr(description)
-    wasm: str = escape_attr(wasm_path)
-    mod: str = escape_attr(session_module)
+    wasm: str = escape_js_string(_safe_path(wasm_path, "wasm_path"))
+    mod: str = escape_js_string(_safe_path(session_module, "session_module"))
     mark: str = escape_text(body_mark)
-    out: str = "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n"
+    loc: str = _safe_lang(lang)
+    out: str = "<!DOCTYPE html>\n<html lang=\"" + escape_attr(loc) + "\">\n<head>\n"
     out = out + "  <meta charset=\"utf-8\">\n"
     out = out + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
     out = out + "  <title>" + t + "</title>\n"
@@ -68,6 +137,6 @@ def shell(
     out = out + "</body>\n</html>\n"
     return out
 
-def write_page(path: str, title: str, description: str, wasm_path: str) -> None:
-    html: str = shell(title, description, wasm_path, "/ui/runtime/session.js", title)
+def write_page(path: str, title: str, description: str, wasm_path: str, lang: str) -> None:
+    html: str = shell(title, description, wasm_path, "/ui/runtime/session.js", title, lang)
     nox.fs.write_string(path, html)

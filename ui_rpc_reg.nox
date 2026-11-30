@@ -1,10 +1,15 @@
 # Genel amaçlı UI RPC kayıt defteri.
 # Op adı → handler; mutate bayrağı istemci iptal politikasıyla hizalanır.
 # Middleware: before (kısa kesebilir) / after (yanıtı sarar).
+# freeze sonrası kayıt/middleware eklenmez. Yinelenen op hata verir.
 
+import nox.json
 from nox.http import HttpResponse
 from nox.json import JsonValue
 from nyx.app import Application
+
+class RpcRegError(Exception):
+    pass
 
 class Registry:
     def __init__(
@@ -13,13 +18,15 @@ class Registry:
         mutate: list[int],
         handlers: list[(Application, JsonValue, int) -> HttpResponse],
         before: list[(Application, JsonValue, str, int) -> HttpResponse | None],
-        after: list[(Application, JsonValue, str, int, HttpResponse) -> HttpResponse]
+        after: list[(Application, JsonValue, str, int, HttpResponse) -> HttpResponse],
+        frozen: int
     ) -> None:
         self.ops = ops
         self.mutate = mutate
         self.handlers = handlers
         self.before = before
         self.after = after
+        self.frozen = frozen
 
 def create() -> Registry:
     empty_ops: list[str] = []
@@ -27,7 +34,17 @@ def create() -> Registry:
     empty_h: list[(Application, JsonValue, int) -> HttpResponse] = []
     empty_b: list[(Application, JsonValue, str, int) -> HttpResponse | None] = []
     empty_a: list[(Application, JsonValue, str, int, HttpResponse) -> HttpResponse] = []
-    return Registry(empty_ops, empty_mut, empty_h, empty_b, empty_a)
+    return Registry(empty_ops, empty_mut, empty_h, empty_b, empty_a, 0)
+
+def _guard_open(reg: Registry) -> None:
+    if reg.frozen != 0:
+        raise RpcRegError("rpc registry frozen")
+
+def freeze(reg: Registry) -> None:
+    reg.frozen = 1
+
+def is_frozen(reg: Registry) -> bool:
+    return reg.frozen != 0
 
 def register(
     reg: Registry,
@@ -35,23 +52,24 @@ def register(
     is_mutate: int,
     handler: (Application, JsonValue, int) -> HttpResponse
 ) -> None:
+    _guard_open(reg)
     if len(op) == 0:
-        return
+        raise RpcRegError("empty rpc op")
     i: int = 0
     while i < len(reg.ops):
         if reg.ops[i] == op:
-            reg.mutate[i] = is_mutate
-            reg.handlers[i] = handler
-            return
+            raise RpcRegError("duplicate rpc op: " + op)
         i = i + 1
     reg.ops.append(op)
     reg.mutate.append(is_mutate)
     reg.handlers.append(handler)
 
 def use_before(reg: Registry, mw: (Application, JsonValue, str, int) -> HttpResponse | None) -> None:
+    _guard_open(reg)
     reg.before.append(mw)
 
 def use_after(reg: Registry, mw: (Application, JsonValue, str, int, HttpResponse) -> HttpResponse) -> None:
+    _guard_open(reg)
     reg.after.append(mw)
 
 def is_mutate(reg: Registry, op: str) -> int:
@@ -79,7 +97,7 @@ def ops_json(reg: Registry) -> str:
         kind: str = "read"
         if reg.mutate[i] != 0:
             kind = "mutate"
-        out = out + "{\"op\":\"" + reg.ops[i] + "\",\"kind\":\"" + kind + "\"}"
+        out = out + "{\"op\":" + nox.json.dump_string(reg.ops[i]) + ",\"kind\":" + nox.json.dump_string(kind) + "}"
         i = i + 1
     return out + "]"
 
