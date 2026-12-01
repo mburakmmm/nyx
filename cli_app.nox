@@ -37,7 +37,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.24"
+    return "0.30.25"
 
 def templates_root() -> str:
     root: str = ""
@@ -236,30 +236,42 @@ def _bump_reload_token() -> None:
     stamp: int = nox.time.now_ms()
     nox.fs.write_string("ui/runtime/reload.json", "{\"t\":" + str(stamp) + "}")
 
+def _spawn_ui_dev_server() -> int:
+    # Platform bagimsiz: async fiberde noxc run (sh/bash yok).
+    log_path: str = "ui/runtime/dev-server.log"
+    if not nox.fs.exists("ui/runtime"):
+        nox.fs.create_dir_all("ui/runtime")
+    spawn _ui_dev_server_fiber(log_path)
+    nox.time.sleep_ms(400)
+    print("serve http://127.0.0.1:8766/ (log " + log_path + ")")
+    return 0
+
+async def _ui_dev_server_fiber(log_path: str) -> None:
+    try:
+        out: nox.process.Output = nox.process.Command("noxc").arg("run").arg("examples/ui/server.nox").run()
+        body: str = out.stdout
+        if len(out.stderr) > 0:
+            body = body + "\n" + out.stderr
+        nox.fs.write_string(log_path, body)
+    except ProcessError as e:
+        nox.fs.write_string(log_path, e.message)
+
 def cmd_ui_dev(page: str, mode: str) -> int:
     if not nox.fs.is_file(page):
         print("missing " + page)
         return 1
     serve: bool = mode == "serve" or mode == "--serve"
-    server_pid: int = 0
     if serve:
         if not nox.fs.is_file("examples/ui/server.nox"):
             print("missing examples/ui/server.nox (serve mode)")
             return 1
         _bump_reload_token()
-        try:
-            out: nox.process.Output = nox.process.Command("sh").arg("-c").arg("noxc run examples/ui/server.nox >/tmp/nyx-ui-dev-server.log 2>&1 & echo $!").run()
-            line: str = nox.strings.trim(out.stdout)
-            if len(line) > 0:
-                server_pid = int(line)
-            print("serve pid=" + str(server_pid) + " http://127.0.0.1:8766/ (log /tmp/nyx-ui-dev-server.log)")
-        except ProcessError as e:
-            print(e.message)
-            return 1
+        _spawn_ui_dev_server()
     print("watching " + page + " + imports (Ctrl+C to stop)")
     last: int = _watch_stamp(page)
     status: int = cmd_ui_build(page)
-    _bump_reload_token()
+    if status == 0:
+        _bump_reload_token()
     while True:
         nox.time.sleep_ms(500)
         now: int = _watch_stamp(page)
@@ -267,8 +279,11 @@ def cmd_ui_dev(page: str, mode: str) -> int:
             last = now
             print("rebuild " + page)
             status = cmd_ui_build(page)
-            _bump_reload_token()
-            print("reload token bumped")
+            if status == 0:
+                _bump_reload_token()
+                print("reload token bumped")
+            else:
+                print("rebuild failed; reload skipped")
     return status
 
 def cmd_db(name: str) -> int:

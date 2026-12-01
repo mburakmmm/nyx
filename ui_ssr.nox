@@ -153,8 +153,10 @@ def shell_hydrate(
         out = out + "0"
     out = out + "\"><p class=\"nyx-muted\">" + mark + "</p></div>\n"
     if len(wire) > 0:
-        # JSON string: </script> kirilmaz, istemci JSON.parse ile tel alir.
-        out = out + "  <script type=\"application/json\" id=\"nyx-ssr-wire\">" + nox.json.dump_string(wire) + "</script>\n"
+        # JSON + HTML script guvenligi: < → \u003c (standart JSON </script> kacirmaz).
+        dumped: str = nox.json.dump_string(wire)
+        dumped = nox.strings.replace(dumped, "<", "\\u003c")
+        out = out + "  <script type=\"application/json\" id=\"nyx-ssr-wire\">" + dumped + "</script>\n"
     out = out + "  <script type=\"module\">\n"
     out = out + "    import { UiSession } from \"" + mod + "\";\n"
     out = out + "    const root = document.getElementById(\"app\");\n"

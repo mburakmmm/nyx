@@ -1,6 +1,6 @@
 # Nyx → Rails seviyesi: batteries-included yol haritası (B + Devise-core)
 
-**Durum:** Nyx **0.30.24** (1.0 değil) · Nox **≥ 2.2.113** (CI **2.2.113**)  
+**Durum:** Nyx **0.30.25** (1.0 değil) · Nox **≥ 2.2.113** (CI **2.2.113**)  
 **Karar:** Stack B (`nyx new` = SQLite; PG production birinci sınıf) · Auth = Devise-core (OAuth/2FA sonra)
 
 Hedef: Rails’in problem alanlarında production-grade ergonomi (klon değil, eşdeğer iş akışı).
@@ -71,6 +71,7 @@ Tek paket `nyx.*`, adapter’lı batteries:
 | **0.30.11** | Postgres sahipliği pg_locks’tan okunur; SQLite kalp atışı tek yazıcı |
 | **0.30.12** | Nox UI. Tel `nyx-ui 1`. Threads şart değil |
 | **0.30.13** | UI CI Zig 0.16.0. `v0.30.12` yeniden etiketlenmez |
+| **0.30.25** | UI crash/concurrency: pending reclaim, checksum, commit CAS, worker cancel katalog, demosuz core. HTTP/3 kapalı |
 | **0.30.24** | UI dayanıklılık: atomik idem, upload UUID/TTL, hydrate, virtual_list, browser bench, install_core. HTTP/3 kapalı |
 | **0.30.23** | UI sertleştirme: registry/SSR, idem, chunked upload, import watch. HTTP/3 kapalı |
 | **0.30.22** | UI Faz 36–45 olgunluk. HTTP/3 kapalı |

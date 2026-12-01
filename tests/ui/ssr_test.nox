@@ -35,6 +35,11 @@ nox.test.assert_true(nox.strings.contains(hyd, "data-nyx-hydrate=\"1\""), "hydra
 nox.test.assert_true(nox.strings.contains(hyd, "id=\"nyx-ssr-wire\""), "wire script")
 nox.test.assert_true(nox.strings.contains(hyd, "nyx-ui 1"), "wire body")
 
+evil: str = "nyx-ui 1\nT root </script><script>alert(1)\n"
+safe: str = nyx.ui_ssr.shell_hydrate("Hi", "Desc", "/ui/a.wasm", "/ui/runtime/session.js", "Loading", "en", evil)
+nox.test.assert_true(nox.strings.contains(safe, "\\u003c"), "script escape")
+nox.test.assert_true(not nox.strings.contains(safe, "</script><script>"), "no raw close")
+
 slash: int = 0
 try:
     nyx.ui_ssr.shell("t", "d", "//evil.example/x.wasm", "/ui/runtime/session.js", "m", "en")

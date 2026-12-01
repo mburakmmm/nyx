@@ -326,7 +326,7 @@ def open_for_append(root: str, filename: str) -> list[str]:
     out.append(full)
     return out
 
-# Append sonrasi meta yazar; dosya zaten full yolunda. Checksum boyut+anahtar.
+# Append sonrasi meta yazar; checksum gercek dosya iceriginin SHA-256'sidir.
 def finalize_appended(root: str, key: str, filename: str, size: int, content_type: str) -> None:
     _validate_key(key)
     full: str = _resolve_key(root, key)
@@ -336,7 +336,10 @@ def finalize_appended(root: str, key: str, filename: str, size: int, content_typ
     if meta_size.size != size:
         raise StorageError("boyut uyusmuyor")
     safe_name: str = _sanitize_filename(filename)
-    checksum: str = nox.crypto.sha256(key + ":" + str(size) + ":appended")
+    content: str = nox.fs.read_to_string(full)
+    if len(content) != size:
+        raise StorageError("boyut uyusmuyor")
+    checksum: str = nox.crypto.sha256(content)
     meta: str = (
         "{\"key\":" + nox.json.dump_string(key) +
         ",\"filename\":" + nox.json.dump_string(safe_name) +

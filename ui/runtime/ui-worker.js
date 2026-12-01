@@ -1,6 +1,7 @@
 // Wasm bu işçidedir. DOM burada yoktur.
 // Ana iş parçacığı çerçeveyi alır, olayı yollar. Bekleme eşzamanlı değildir.
 
+import { applyOpsCatalog, loadOpsCatalog } from "./cancel.js";
 import { UiDriver } from "./session.js";
 
 let post = () => {};
@@ -22,6 +23,8 @@ async function handle(msg) {
   if (!msg || !msg.type) return;
   if (msg.type === "start") {
     attach(msg.origin);
+    if (Array.isArray(msg.ops)) applyOpsCatalog(msg.ops);
+    else await loadOpsCatalog(msg.origin || "");
     try {
       await driver.start(msg.source);
     } catch (error) {

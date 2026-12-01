@@ -4,10 +4,10 @@
 
 import { NoxExit } from "./host.js";
 import { escapeField, patchTree, readHost, splitFrames } from "./mount.js";
-import { ensureIdempotency, isCancellableFetch, loadOpsCatalog } from "./cancel.js";
+import { ensureIdempotency, isCancellableFetch, loadOpsCatalog, opsCatalogSnapshot } from "./cancel.js";
 import { uploadFileChunked } from "./upload.js";
 
-export { isCancellableFetch, loadOpsCatalog } from "./cancel.js";
+export { isCancellableFetch, loadOpsCatalog, opsCatalogSnapshot } from "./cancel.js";
 
 export const EVENT_URL = "http://nyx-ui.invalid/event";
 const UI_ORIGIN = "http://nyx-ui.invalid";
@@ -663,7 +663,12 @@ export class UiSession extends UiDriver {
       };
     });
     try {
-      worker.postMessage({ type: "start", source, origin: this.pageOrigin || "" });
+      worker.postMessage({
+        type: "start",
+        source,
+        origin: this.pageOrigin || "",
+        ops: opsCatalogSnapshot(),
+      });
       return await opened;
     } catch (error) {
       settled = true;
@@ -762,6 +767,12 @@ export class UiSession extends UiDriver {
 
   _armReloadWatch() {
     if (typeof document === "undefined" || this._reloadTimer) return;
+    // Uretimde yok: yalniz localhost / acik nyx-dev bayragi.
+    const host = typeof location !== "undefined" ? location.hostname : "";
+    const devFlag = document.documentElement && document.documentElement.dataset
+      ? document.documentElement.dataset.nyxDev
+      : "";
+    if (devFlag !== "1" && host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") return;
     const origin = this.pageOrigin || location.origin;
     let last = "";
     this._reloadTimer = setInterval(async () => {

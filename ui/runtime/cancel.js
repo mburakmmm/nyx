@@ -3,22 +3,30 @@
 let mutateOps = new Set();
 let knownOps = new Set();
 let catalogLoaded = false;
+let catalogSnapshot = [];
 
 export function applyOpsCatalog(ops) {
   const nextMut = new Set();
   const nextKnown = new Set();
+  const snap = [];
   let i = 0;
   while (ops && i < ops.length) {
     const row = ops[i];
     if (row && typeof row.op === "string") {
       nextKnown.add(row.op);
       if (row.kind === "mutate") nextMut.add(row.op);
+      snap.push({ op: row.op, kind: row.kind === "mutate" ? "mutate" : "read" });
     }
     i += 1;
   }
   mutateOps = nextMut;
   knownOps = nextKnown;
+  catalogSnapshot = snap;
   catalogLoaded = true;
+}
+
+export function opsCatalogSnapshot() {
+  return catalogSnapshot.slice();
 }
 
 export async function loadOpsCatalog(pageOrigin) {
@@ -31,18 +39,16 @@ export async function loadOpsCatalog(pageOrigin) {
     const json = await response.json();
     if (json && Array.isArray(json.ops)) applyOpsCatalog(json.ops);
   } catch {
-    /* katalog yoksa güvenli varsayılan */
+    /* katalog yoksa güvenli varsayılan: iptal yok */
   }
 }
 
 export function isMutateOp(op) {
   if (typeof op !== "string" || op.length === 0) return true;
-  if (catalogLoaded) {
-    if (!knownOps.has(op)) return true;
-    return mutateOps.has(op);
-  }
-  if (op.endsWith(".list") || op.endsWith(".page") || op === "rpc.catalog" || op.endsWith(".get")) return false;
-  return true;
+  // Katalog yoksa guvenli varsayilan: iptal yok (mutate).
+  if (!catalogLoaded) return true;
+  if (!knownOps.has(op)) return true;
+  return mutateOps.has(op);
 }
 
 export function isCancellableFetch(url, req) {

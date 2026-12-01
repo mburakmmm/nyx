@@ -36,17 +36,24 @@ const benchHtml = `<!DOCTYPE html>
 <div id="app"></div>
 <script type="module">
 import { patchTree } from "/ui/runtime/tree.js";
+const paint = () => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+});
 window.__nyxBench = async (wire, rounds) => {
   const parent = document.getElementById("app");
   const live = new Map();
   const warm = performance.now();
   patchTree(parent, wire, live);
+  await paint();
   const warmMs = performance.now() - warm;
+  // Degisen alt agac: hot path yalnizca ayni dugumu sync etmesin.
+  const alt = wire.replace("satır 0", "satır 0x").replace("satır 1", "satır 1x");
   let total = 0;
   let r = 0;
   while (r < rounds) {
     const t0 = performance.now();
-    patchTree(parent, wire, live);
+    patchTree(parent, r % 2 === 0 ? alt : wire, live);
+    await paint();
     total += performance.now() - t0;
     r += 1;
   }

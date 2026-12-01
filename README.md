@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.23 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.30.25 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.24"
+      "ref": "v0.30.25"
     }
   ]
 }
@@ -176,6 +176,12 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.30.25 — Nox 2.2.113 (not 1.0)
+- UI durability: stale-pending idem reclaim, payload hash without generation/csrf, real append checksum, upload commit CAS, cancel safe-default + worker catalog, SSR `</script>` escape, `install_core` without demo seed/routes, ui dev reload-on-success + localhost-only poll.
+
+### 0.30.24 — Nox 2.2.113 (not 1.0)
+- Atomic idempotency, chunked upload UUID/TTL/quota, `install_core`, SSR hydrate skeleton, `virtual_list`, `ui dev serve` + reload, Playwright browser bench.
 
 ### 0.30.23 — Nox 2.2.113 (not 1.0)
 - Requires **Nox ≥ 2.2.113**. HTTP/3 stays off

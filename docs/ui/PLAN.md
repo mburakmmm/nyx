@@ -582,3 +582,14 @@ Analiz kapısı: registry güvenliği, SSR kaçış, idempotency, chunked upload
 - [x] `nyx ui dev … serve` + `reload.json`
 - [x] Playwright browser `patchTree` bench
 - [x] `0.30.24` yayın
+
+## Dayanıklılık devam (0.30.25)
+
+- [x] Stale pending reclaim + scope DB’den
+- [x] Payload hash (generation/csrf dışı)
+- [x] Gerçek append checksum + commit CAS
+- [x] Cancel güvenli varsayılan + worker katalog
+- [x] SSR `</script>` kaçışı
+- [x] `install_core` seed/demo route yok
+- [x] ui dev yalnız başarılı reload + localhost poll
+- [x] `0.30.25` yayın

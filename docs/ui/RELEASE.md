@@ -1,22 +1,24 @@
 # Nyx UI sürüm notu
 
-Paket sürümü `0.30.24`. Etiket `v0.30.24`. Tel sürümü paket sürümünden ayrıdır.
+Paket sürümü `0.30.25`. Etiket `v0.30.25`. Tel sürümü paket sürümünden ayrıdır.
 
 Tel sürümü `nyx-ui 1` dir. Paket sürümünden ayrıdır. Uyumsuz kabuk `nyx ui protokolü uyumsuz` yazar.
 
 ## Bu ağaçta
 
-0.30.24: atomik idempotency, chunked upload UUID/offset/TTL, `install_core`, SSR hydrate iskeleti, `virtual_list`, `ui dev serve` + reload, Playwright browser bench.
+0.30.25: crash/pending idem reclaim, iş alanı payload hash, gerçek append checksum, upload commit CAS + FS onarım, cancel güvenli varsayılan + worker katalog, SSR script kaçışı, `install_core` demosuz, ui dev yalnız başarılı rebuild reload, localhost reload poll.
 
 ## Durum
 
 | Konu | Durum |
 |---|---|
-| Tel `nyx-ui 1` | `v0.30.24` |
-| Faz 36–45 | `v0.30.22` |
-| Sertleştirme | `v0.30.23` |
-| Dayanıklılık | `v0.30.24` |
-| Kayıt yayını | altı iş yeşilken `v0.30.24` |
+| Tel `nyx-ui 1` | `v0.30.25` |
+| Dayanıklılık | `v0.30.24`–`v0.30.25` |
+| Kayıt yayını | altı iş yeşilken `v0.30.25` |
+
+## Migration notu
+
+`005_ui_idem_upload_harden` demo DB’de tabloları yeniden kurar (kayıp kabul). `006_ui_upload_state` üretim dostu `ALTER` ile `state` ekler; mevcut upload satırlarını silmez.
 
 ## Yayın kapısı
 
