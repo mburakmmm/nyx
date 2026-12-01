@@ -1,0 +1,29 @@
+{
+  "name": "nyx",
+  "version": "1.0.0",
+  "description": "[English](README.md) · [Türkçe](README.tr.md)",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "example": "examples",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mburakmmm/nyx.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mburakmmm/nyx/issues"
+  },
+  "homepage": "https://github.com/mburakmmm/nyx#readme",
+  "dependencies": {
+    "playwright": "^1.49.1"
+  }
+}

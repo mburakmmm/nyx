@@ -311,6 +311,42 @@ def store_limited(root: str, filename: str, content_str: str, max_bytes: int, co
     _write_meta(key, safe_name, content_str, content_type, full)
     return key
 
+# Chunked upload: bos dosya acar; yol ve anahtar doner. Icerik append ile yazilir.
+def open_for_append(root: str, filename: str) -> list[str]:
+    if len(filename) == 0:
+        raise StorageError("dosya adi bos olamaz")
+    safe_name: str = _sanitize_filename(filename)
+    if len(safe_name) == 0:
+        raise StorageError("gecersiz dosya adi: " + filename)
+    key: str = nox.uuid.uuid4() + "/" + safe_name
+    full: str = _prepare_new(root, key)
+    nox.fs.write_string(full, "")
+    out: list[str] = []
+    out.append(key)
+    out.append(full)
+    return out
+
+# Append sonrasi meta yazar; dosya zaten full yolunda. Checksum boyut+anahtar.
+def finalize_appended(root: str, key: str, filename: str, size: int, content_type: str) -> None:
+    _validate_key(key)
+    full: str = _resolve_key(root, key)
+    if not nox.fs.exists(full):
+        raise StorageError("depolama anahtari yok: " + key)
+    meta_size: FileMetadata = nox.fs.metadata(full)
+    if meta_size.size != size:
+        raise StorageError("boyut uyusmuyor")
+    safe_name: str = _sanitize_filename(filename)
+    checksum: str = nox.crypto.sha256(key + ":" + str(size) + ":appended")
+    meta: str = (
+        "{\"key\":" + nox.json.dump_string(key) +
+        ",\"filename\":" + nox.json.dump_string(safe_name) +
+        ",\"checksum\":" + nox.json.dump_string(checksum) +
+        ",\"size\":" + str(size) +
+        ",\"content_type\":" + nox.json.dump_string(content_type) +
+        ",\"created_at_ms\":" + str(nox.time.now_ms()) + "}"
+    )
+    nox.fs.write_string_atomic(_meta_path(full), meta)
+
 # POST, PUT, or PATCH. Timeout is NYX_HTTP_TIMEOUT_MS (default 10000, 0 disables).
 # Nox >= 2.0.31: nox.http.request. Body is sent only for these three methods.
 def store_http(method: str, url: str, content_str: str, content_type: str) -> None:

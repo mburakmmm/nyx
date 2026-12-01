@@ -37,7 +37,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.23"
+    return "0.30.24"
 
 def templates_root() -> str:
     root: str = ""
@@ -119,6 +119,7 @@ def build_root() -> Command:
     ui_tools.add_subcommand(ui_build)
     ui_dev: Command = Command("dev", "Watch a UI page and rebuild on change")
     ui_dev.add_argument("page", TYPE_STR, True, "", "path to page.nox")
+    ui_dev.add_argument("mode", TYPE_STR, False, "", "optional: serve — start examples/ui/server.nox + reload.json")
     ui_tools.add_subcommand(ui_dev)
     root.add_subcommand(ui_tools)
 
@@ -229,13 +230,36 @@ def _watch_stamp(page: str) -> int:
         i = i + 1
     return stamp
 
-def cmd_ui_dev(page: str) -> int:
+def _bump_reload_token() -> None:
+    if not nox.fs.exists("ui/runtime"):
+        nox.fs.create_dir_all("ui/runtime")
+    stamp: int = nox.time.now_ms()
+    nox.fs.write_string("ui/runtime/reload.json", "{\"t\":" + str(stamp) + "}")
+
+def cmd_ui_dev(page: str, mode: str) -> int:
     if not nox.fs.is_file(page):
         print("missing " + page)
         return 1
+    serve: bool = mode == "serve" or mode == "--serve"
+    server_pid: int = 0
+    if serve:
+        if not nox.fs.is_file("examples/ui/server.nox"):
+            print("missing examples/ui/server.nox (serve mode)")
+            return 1
+        _bump_reload_token()
+        try:
+            out: nox.process.Output = nox.process.Command("sh").arg("-c").arg("noxc run examples/ui/server.nox >/tmp/nyx-ui-dev-server.log 2>&1 & echo $!").run()
+            line: str = nox.strings.trim(out.stdout)
+            if len(line) > 0:
+                server_pid = int(line)
+            print("serve pid=" + str(server_pid) + " http://127.0.0.1:8766/ (log /tmp/nyx-ui-dev-server.log)")
+        except ProcessError as e:
+            print(e.message)
+            return 1
     print("watching " + page + " + imports (Ctrl+C to stop)")
     last: int = _watch_stamp(page)
     status: int = cmd_ui_build(page)
+    _bump_reload_token()
     while True:
         nox.time.sleep_ms(500)
         now: int = _watch_stamp(page)
@@ -243,6 +267,8 @@ def cmd_ui_dev(page: str) -> int:
             last = now
             print("rebuild " + page)
             status = cmd_ui_build(page)
+            _bump_reload_token()
+            print("reload token bumped")
     return status
 
 def cmd_db(name: str) -> int:
@@ -331,7 +357,7 @@ def dispatch(res: CliResult) -> int:
         if name == "build":
             return cmd_ui_build(res.context.get_str("page"))
         if name == "dev":
-            return cmd_ui_dev(res.context.get_str("page"))
+            return cmd_ui_dev(res.context.get_str("page"), res.context.get_str("mode"))
         if name == "migrate" or name == "rollback" or name == "schema" or name == "seed":
             return cmd_db(name)
         if name == "work" or name == "dead":

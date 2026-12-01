@@ -570,3 +570,15 @@ Analiz kapısı: registry güvenliği, SSR kaçış, idempotency, chunked upload
 - [x] chunked upload
 - [x] DOM patchTree benchmark
 - [x] `0.30.23` yayın
+
+## Sertleştirme devam (0.30.24)
+
+- [x] Atomik idempotency + hash/TTL/scope
+- [x] Chunked upload UUID + offset + kota/TTL
+- [x] SSR same-origin + `shell_hydrate`
+- [x] Cancel politikası registry kataloğundan
+- [x] `install_core` / demo not defteri ayrımı
+- [x] `virtual_list` + scroll
+- [x] `nyx ui dev … serve` + `reload.json`
+- [x] Playwright browser `patchTree` bench
+- [x] `0.30.24` yayın

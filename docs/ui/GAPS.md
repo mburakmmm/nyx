@@ -15,17 +15,22 @@ Kaynak faz: **Faz 12**. Kapanış: **Faz 14**. Geniş modern UI: Faz 15–20. Re
 7. ~~RPC switch~~ → `ui_rpc_reg`
 8. ~~Mutation cancel~~ → host politikası
 9. ~~64 KiB upload tavanı~~ → stream 8 MiB + download
-10. ~~SSR/SEO kabuk~~ → `ui_ssr` (tam hydration değil)
+10. ~~SSR/SEO kabuk~~ → `ui_ssr` (+ `shell_hydrate` iskeleti)
+11. ~~Sanal liste penceresi~~ → `virtual_list` + `scroll` olayı
+12. ~~Demo RPC ayrımı~~ → `install_core` / `_bind_demo_notes`
+13. ~~Tarayıcı patchTree bench~~ → `benchmarks/ui/browser_bench.mjs`
+14. ~~ui dev serve + reload~~ → `nyx ui dev page.nox serve`
 
 ## Açık kalanlar (bilinçli / domain)
 
-11. **Yetki modeli düz (blog).** Sahip sütunu yok — UI fazı değil.
-12. **Skia / serbest CSS / Flutter Material parity** — bilinçli dışarı.
-13. **Tam sanal liste (canvas windowing)** — sayfalı liste yeterli.
-14. **Tam SSR hydration / SEO site** — kabuk var; public site ayrı kapı.
-15. **VoiceOver otomasyonu** — `docs/ui/A11Y.md` manuel liste.
+15. **Yetki modeli düz (blog).** Sahip sütunu yok — UI fazı değil.
+16. **Skia / serbest CSS / Flutter Material parity** — bilinçli dışarı.
+17. **Canvas-tabanlı sanal liste** — DOM pencereleme yeterli.
+18. **Tam SSR site / SEO CMS** — hydrate iskeleti var; public site ayrı kapı.
+19. **VoiceOver otomasyonu** — `docs/ui/A11Y.md` manuel liste.
 
 ## Geri besleme
 
 - Faz 36–45: runtime, registry, cancel, DX, benchmark, tema, upload, SSR, a11y, stable
 - 0.30.23: registry/SSR sertleştirme, idempotency, chunked upload, import watch, DOM bench
+- 0.30.24: atomik idem, upload UUID/TTL, hydrate, virtual_list, browser bench, install_core, ui dev serve

@@ -134,13 +134,14 @@ const results = [
   }, 40),
 ];
 
+const outPath = new URL("./RESULTS.md", import.meta.url);
 let prior = "";
 try {
-  prior = readFileSync(new URL("./RESULTS.md", import.meta.url), "utf8");
+  prior = readFileSync(outPath, "utf8");
 } catch {
   prior = "# Nyx UI benchmark\n";
 }
-const lines = ["", "## DOM patchTree", "", "| iş | rounds | total_ms | per_ms |", "|---|---:|---:|---:|"];
+const lines = ["## DOM patchTree", "", "| iş | rounds | total_ms | per_ms |", "|---|---:|---:|---:|"];
 let i = 0;
 while (i < results.length) {
   const r = results[i];
@@ -150,6 +151,13 @@ while (i < results.length) {
 lines.push("");
 lines.push("Tarih: " + new Date().toISOString());
 lines.push("Not: stub DOM; tarayıcı layout/paint yok.");
-const body = prior.trimEnd() + "\n" + lines.join("\n") + "\n";
-writeFileSync(new URL("./RESULTS.md", import.meta.url), body);
-console.log(lines.join("\n"));
+const block = lines.join("\n").trimEnd() + "\n";
+const marker = "## DOM patchTree";
+let next = prior;
+if (prior.includes(marker)) {
+  next = prior.replace(/## DOM patchTree[\s\S]*?(?=\n## |$)/, block.trimEnd() + "\n\n");
+} else {
+  next = prior.trimEnd() + "\n\n" + block;
+}
+writeFileSync(outPath, next.endsWith("\n") ? next : next + "\n");
+console.log(block);

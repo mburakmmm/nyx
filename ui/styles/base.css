@@ -1180,6 +1180,20 @@ body {
   gap: 0.25rem;
   margin: 0 0 var(--nyx-space);
 }
+.nyx-vlist {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: auto;
+  margin: 0 0 var(--nyx-space);
+  border: 1px solid var(--nyx-line);
+  background: var(--nyx-surface);
+  box-sizing: border-box;
+}
+.nyx-vlist > * {
+  min-height: var(--nyx-vlist-row, 28px);
+  box-sizing: border-box;
+}
 .nyx-page_bar {
   display: flex;
   flex-wrap: wrap;

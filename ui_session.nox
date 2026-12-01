@@ -57,7 +57,7 @@ def parse_event(line: str) -> Event:
         value = nyx.ui_tree.unescape_field(value_raw)
     if kind == "stop":
         return Event("stop", "", "")
-    if kind == "click" or kind == "input":
+    if kind == "click" or kind == "input" or kind == "scroll":
         if len(name) == 0:
             raise UiError("olay adı boş")
         return Event(kind, name, value)

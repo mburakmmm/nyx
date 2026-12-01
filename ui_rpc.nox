@@ -1,10 +1,12 @@
 # Kayıtlı RPC. Op'lar ui_rpc_reg üzerinden; bilinmeyen ad çağrılmaz.
 # Yetki oturumdadır. nyx.auth bu modülde yoktur.
 
+import nox.crypto
 import nox.fs
 import nox.json
 import nox.strings
 import nox.time
+import nox.uuid
 import nyx.base64
 import nyx.csrf
 import nyx.ctrl
@@ -27,10 +29,14 @@ from nyx.ui_rpc_reg import Registry
 _UPLOAD_MAX: int = 65536
 _UPLOAD_STREAM_MAX: int = 8388608
 _UPLOAD_CHUNK_MAX: int = 262144
+_UPLOAD_TTL_MS: int = 3600000
+_UPLOAD_QUOTA: int = 20
+_IDEM_TTL_MS: int = 86400000
 _STORAGE_ROOT: str = "examples/ui/db/files"
 _STAGING_ROOT: str = "examples/ui/db/upload_staging"
 _registry: Registry = nyx.ui_rpc_reg.create()
 _bound: int = 0
+_idem_scopes: dict[str, str] = {}
 
 def _ada_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$mfyH9ExxDTnVhBto5sUtTYqkNjah5EQomkz/WO9kPHc$wCOXhvlNlLMk59N1vSrCurC+p5t6uZKvMQDpza8HCPU"
@@ -120,8 +126,8 @@ def _json(status: int, body: str) -> HttpResponse:
     return nyx.ctrl.json(status, body)
 
 def _ensure_schema(db: Connection) -> None:
-    db.execute("CREATE TABLE IF NOT EXISTS ui_idem (owner TEXT NOT NULL, op TEXT NOT NULL, key TEXT NOT NULL, status INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (owner, op, key))")
-    db.execute("CREATE TABLE IF NOT EXISTS ui_uploads (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, path TEXT NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS ui_idem (owner TEXT NOT NULL, op TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, status INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL DEFAULT '', payload_hash TEXT NOT NULL, created_ms INTEGER NOT NULL, PRIMARY KEY (owner, op, key))")
+    db.execute("CREATE TABLE IF NOT EXISTS ui_uploads (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, path TEXT NOT NULL, stored_key TEXT NOT NULL DEFAULT '', created_ms INTEGER NOT NULL DEFAULT 0)")
 
 def _seed(db: Connection) -> None:
     _ensure_schema(db)
@@ -427,8 +433,125 @@ def _parse_int(s: str) -> int:
         return -1
     return -1
 
-def _new_upload_id() -> str:
-    return "u" + str(nox.time.now_ms()) + "-" + str(len(_STAGING_ROOT))
+def _purge_stale(db: Connection) -> None:
+    now: int = nox.time.now_ms()
+    idem_cut: int = now - _IDEM_TTL_MS
+    up_cut: int = now - _UPLOAD_TTL_MS
+    db.execute("DELETE FROM ui_idem WHERE created_ms < " + str(idem_cut))
+    stale: Statement = db.prepare("SELECT id, path FROM ui_uploads WHERE created_ms > 0 AND created_ms < ?")
+    stale.bind_int(0, up_cut)
+    rows: list[Row] = stale.query()
+    i: int = 0
+    while i < len(rows):
+        path: str = rows[i].get_str(1)
+        if nox.fs.exists(path):
+            try:
+                nox.fs.remove_file(path)
+            except:
+                skip: int = 0
+        i = i + 1
+    db.execute("DELETE FROM ui_uploads WHERE created_ms > 0 AND created_ms < " + str(up_cut))
+
+def _payload_hash(v: JsonValue) -> str:
+    return nox.crypto.sha256(nox.json.dump(v))
+
+def _idem_scope(op: str, v: JsonValue) -> str:
+    if op == "session.login":
+        return "login:" + _field(v, "name")
+    if op == "session.logout":
+        owner_l: str = _owner()
+        if len(owner_l) > 0:
+            return owner_l
+        return "logout"
+    owner: str = _owner()
+    if len(owner) > 0:
+        return owner
+    return "anon"
+
+def _idem_slot(op: str, key: str) -> str:
+    return op + "\n" + key
+
+def _idem_before(application: Application, v: JsonValue, op: str, gen: int) -> HttpResponse | None:
+    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
+        return None
+    key: str = _field(v, "idem")
+    if len(key) == 0 or len(key) > 128:
+        return None
+    scope: str = _idem_scope(op, v)
+    phash: str = _payload_hash(v)
+    now: int = nox.time.now_ms()
+    application.db.execute("BEGIN IMMEDIATE")
+    try:
+        sel: Statement = application.db.prepare("SELECT state, status, body, payload_hash, created_ms FROM ui_idem WHERE owner = ? AND op = ? AND key = ?")
+        sel.bind_str(0, scope)
+        sel.bind_str(1, op)
+        sel.bind_str(2, key)
+        rows: list[Row] = sel.query()
+        if len(rows) > 0:
+            created: int = rows[0].get_int(4)
+            if created > 0 and now - created > _IDEM_TTL_MS:
+                kill: Statement = application.db.prepare("DELETE FROM ui_idem WHERE owner = ? AND op = ? AND key = ?")
+                kill.bind_str(0, scope)
+                kill.bind_str(1, op)
+                kill.bind_str(2, key)
+                kill.execute()
+            else:
+                if rows[0].get_str(3) != phash:
+                    application.db.execute("COMMIT")
+                    return _json(409, _envelope(application.config.secret_key, _owner(), gen, "", "idem uyusmaz"))
+                state: str = rows[0].get_str(0)
+                if state == "pending":
+                    application.db.execute("COMMIT")
+                    return _json(409, _envelope(application.config.secret_key, _owner(), gen, "", "idem beklemede"))
+                if state == "completed":
+                    application.db.execute("COMMIT")
+                    return _json(rows[0].get_int(1), rows[0].get_str(2))
+        ins: Statement = application.db.prepare("INSERT INTO ui_idem (owner, op, key, state, status, body, payload_hash, created_ms) VALUES (?, ?, ?, 'pending', 0, '', ?, ?)")
+        ins.bind_str(0, scope)
+        ins.bind_str(1, op)
+        ins.bind_str(2, key)
+        ins.bind_str(3, phash)
+        ins.bind_int(4, now)
+        try:
+            ins.execute()
+        except:
+            application.db.execute("ROLLBACK")
+            return _json(409, _envelope(application.config.secret_key, _owner(), gen, "", "idem yarisi"))
+        application.db.execute("COMMIT")
+    except:
+        application.db.execute("ROLLBACK")
+        raise
+    _idem_scopes[_idem_slot(op, key)] = scope
+    return None
+
+def _idem_after(application: Application, v: JsonValue, op: str, gen: int, resp: HttpResponse) -> HttpResponse:
+    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
+        return resp
+    key: str = _field(v, "idem")
+    if len(key) == 0 or len(key) > 128:
+        return resp
+    slot: str = _idem_slot(op, key)
+    scope: str = ""
+    try:
+        scope = _idem_scopes[slot]
+        _idem_scopes[slot] = ""
+    except KeyError:
+        scope = _idem_scope(op, v)
+    if resp.status < 200 or resp.status >= 300:
+        kill: Statement = application.db.prepare("DELETE FROM ui_idem WHERE owner = ? AND op = ? AND key = ? AND state = 'pending'")
+        kill.bind_str(0, scope)
+        kill.bind_str(1, op)
+        kill.bind_str(2, key)
+        kill.execute()
+        return resp
+    upd: Statement = application.db.prepare("UPDATE ui_idem SET state = 'completed', status = ?, body = ? WHERE owner = ? AND op = ? AND key = ?")
+    upd.bind_int(0, resp.status)
+    upd.bind_str(1, resp.body)
+    upd.bind_str(2, scope)
+    upd.bind_str(3, op)
+    upd.bind_str(4, key)
+    upd.execute()
+    return resp
 
 def _upload_begin(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     owner: str = _owner()
@@ -438,16 +561,25 @@ def _upload_begin(application: Application, v: JsonValue, gen: int) -> HttpRespo
     name: str = _field(v, "name")
     if len(name) == 0 or len(name) > 120:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
-    if not nox.fs.exists(_STAGING_ROOT):
-        nox.fs.create_dir_all(_STAGING_ROOT)
-    uid: str = _new_upload_id()
-    path: str = _STAGING_ROOT + "/" + uid + ".part"
-    nox.fs.write_string(path, "")
-    stmt: Statement = application.db.prepare("INSERT INTO ui_uploads (id, owner, name, size, path) VALUES (?, ?, ?, 0, ?)")
+    _purge_stale(application.db)
+    cnt: Statement = application.db.prepare("SELECT COUNT(*) FROM ui_uploads WHERE owner = ?")
+    cnt.bind_str(0, owner)
+    crows: list[Row] = cnt.query()
+    if len(crows) > 0 and crows[0].get_int(0) >= _UPLOAD_QUOTA:
+        return _json(429, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "kota"))
+    try:
+        opened: list[str] = nyx.storage.open_for_append(_STORAGE_ROOT, name)
+    except StorageError:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    uid: str = nox.uuid.uuid4()
+    now: int = nox.time.now_ms()
+    stmt: Statement = application.db.prepare("INSERT INTO ui_uploads (id, owner, name, size, path, stored_key, created_ms) VALUES (?, ?, ?, 0, ?, ?, ?)")
     stmt.bind_str(0, uid)
     stmt.bind_str(1, owner)
     stmt.bind_str(2, name)
-    stmt.bind_str(3, path)
+    stmt.bind_str(3, opened[1])
+    stmt.bind_str(4, opened[0])
+    stmt.bind_int(5, now)
     stmt.execute()
     base: str = _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "")
     n: int = len(base)
@@ -460,29 +592,49 @@ def _upload_chunk(application: Application, v: JsonValue, gen: int) -> HttpRespo
         return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
     uid: str = _field(v, "upload_id")
     payload: str = _field(v, "content_b64")
+    offset: int = _int_field(v, "offset")
     if len(uid) == 0 or len(payload) == 0:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
-    found: Statement = application.db.prepare("SELECT owner, size, path FROM ui_uploads WHERE id = ?")
-    found.bind_str(0, uid)
-    rows: list[Row] = found.query()
-    if len(rows) == 0 or rows[0].get_str(0) != owner:
-        return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
     try:
         raw: str = nyx.base64.decode(payload)
     except Base64Error:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
     if len(raw) == 0 or len(raw) > _UPLOAD_CHUNK_MAX:
         return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "parca buyuk"))
-    size: int = rows[0].get_int(1) + len(raw)
-    if size > _UPLOAD_STREAM_MAX:
-        return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
-    path: str = rows[0].get_str(2)
-    nox.fs.append_string(path, raw)
-    upd: Statement = application.db.prepare("UPDATE ui_uploads SET size = ? WHERE id = ? AND owner = ?")
-    upd.bind_int(0, size)
-    upd.bind_str(1, uid)
-    upd.bind_str(2, owner)
-    upd.execute()
+    application.db.execute("BEGIN IMMEDIATE")
+    try:
+        found: Statement = application.db.prepare("SELECT owner, size, path, created_ms FROM ui_uploads WHERE id = ?")
+        found.bind_str(0, uid)
+        rows: list[Row] = found.query()
+        if len(rows) == 0 or rows[0].get_str(0) != owner:
+            application.db.execute("COMMIT")
+            return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
+        created: int = rows[0].get_int(3)
+        if created > 0 and nox.time.now_ms() - created > _UPLOAD_TTL_MS:
+            application.db.execute("COMMIT")
+            return _json(410, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme suresi"))
+        cur: int = rows[0].get_int(1)
+        if offset != cur:
+            application.db.execute("COMMIT")
+            return _json(409, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "offset uyusmaz"))
+        size: int = cur + len(raw)
+        if size > _UPLOAD_STREAM_MAX:
+            application.db.execute("COMMIT")
+            return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
+        path: str = rows[0].get_str(2)
+        nox.fs.append_string(path, raw)
+        upd: Statement = application.db.prepare("UPDATE ui_uploads SET size = ? WHERE id = ? AND owner = ? AND size = ?")
+        upd.bind_int(0, size)
+        upd.bind_str(1, uid)
+        upd.bind_str(2, owner)
+        upd.bind_int(3, cur)
+        changed: int = upd.execute()
+        application.db.execute("COMMIT")
+        if changed == 0:
+            return _json(409, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "offset yarisi"))
+    except:
+        application.db.execute("ROLLBACK")
+        raise
     return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
 
 def _upload_commit(application: Application, v: JsonValue, gen: int) -> HttpResponse:
@@ -491,65 +643,32 @@ def _upload_commit(application: Application, v: JsonValue, gen: int) -> HttpResp
     if len(owner) == 0:
         return _json(401, _envelope_files(secret, "", gen, "", "", "oturum yok"))
     uid: str = _field(v, "upload_id")
-    found: Statement = application.db.prepare("SELECT owner, name, size, path FROM ui_uploads WHERE id = ?")
+    found: Statement = application.db.prepare("SELECT owner, name, size, path, stored_key FROM ui_uploads WHERE id = ?")
     found.bind_str(0, uid)
     rows: list[Row] = found.query()
     if len(rows) == 0 or rows[0].get_str(0) != owner:
         return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
     path: str = rows[0].get_str(3)
     name: str = rows[0].get_str(1)
-    if not nox.fs.exists(path):
+    size: int = rows[0].get_int(2)
+    key: str = rows[0].get_str(4)
+    if len(key) == 0 or not nox.fs.exists(path):
         return _json(404, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "yukleme yok"))
-    raw: str = nox.fs.read_to_string(path)
-    resp: HttpResponse = _store_owned(application, owner, name, raw, gen)
-    nox.fs.remove_file(path)
+    try:
+        nyx.storage.finalize_appended(_STORAGE_ROOT, key, name, size, "application/octet-stream")
+    except StorageError:
+        return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
+    stmt: Statement = application.db.prepare("INSERT INTO ui_files (owner, name, stored, size) VALUES (?, ?, ?, ?)")
+    stmt.bind_str(0, owner)
+    stmt.bind_str(1, name)
+    stmt.bind_str(2, key)
+    stmt.bind_int(3, size)
+    stmt.execute()
     kill: Statement = application.db.prepare("DELETE FROM ui_uploads WHERE id = ? AND owner = ?")
     kill.bind_str(0, uid)
     kill.bind_str(1, owner)
     kill.execute()
-    return resp
-
-def _idem_scope(op: str, v: JsonValue) -> str:
-    owner: str = _owner()
-    if len(owner) > 0:
-        return owner
-    if op == "session.login":
-        return "login:" + _field(v, "name")
-    return "anon"
-
-def _idem_before(application: Application, v: JsonValue, op: str, gen: int) -> HttpResponse | None:
-    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
-        return None
-    key: str = _field(v, "idem")
-    if len(key) == 0 or len(key) > 128:
-        return None
-    scope: str = _idem_scope(op, v)
-    stmt: Statement = application.db.prepare("SELECT status, body FROM ui_idem WHERE owner = ? AND op = ? AND key = ?")
-    stmt.bind_str(0, scope)
-    stmt.bind_str(1, op)
-    stmt.bind_str(2, key)
-    rows: list[Row] = stmt.query()
-    if len(rows) == 0:
-        return None
-    return _json(rows[0].get_int(0), rows[0].get_str(1))
-
-def _idem_after(application: Application, v: JsonValue, op: str, gen: int, resp: HttpResponse) -> HttpResponse:
-    if nyx.ui_rpc_reg.is_mutate(_registry, op) == 0:
-        return resp
-    key: str = _field(v, "idem")
-    if len(key) == 0 or len(key) > 128:
-        return resp
-    if resp.status < 200 or resp.status >= 300:
-        return resp
-    scope: str = _idem_scope(op, v)
-    stmt: Statement = application.db.prepare("INSERT OR IGNORE INTO ui_idem (owner, op, key, status, body) VALUES (?, ?, ?, ?, ?)")
-    stmt.bind_str(0, scope)
-    stmt.bind_str(1, op)
-    stmt.bind_str(2, key)
-    stmt.bind_int(3, resp.status)
-    stmt.bind_str(4, resp.body)
-    stmt.execute()
-    return resp
+    return _json(200, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), ""))
 
 def _rpc_catalog(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     secret: str = application.config.secret_key
@@ -557,15 +676,23 @@ def _rpc_catalog(application: Application, v: JsonValue, gen: int) -> HttpRespon
     n: int = len(base)
     return _json(200, base[0:n - 1] + ",\"ops\":" + nyx.ui_rpc_reg.ops_json(_registry) + "}")
 
-def _bind_registry() -> None:
+def _ops_public(ctx: Context) -> HttpResponse:
+    _bind_registry()
+    return _json(200, "{\"ok\":true,\"ops\":" + nyx.ui_rpc_reg.ops_json(_registry) + "}")
+
+def _reload_token(ctx: Context) -> HttpResponse:
+    path: str = "ui/runtime/reload.json"
+    headers: dict[str, str] = {}
+    headers["Content-Type"] = "application/json; charset=utf-8"
+    if not nox.fs.exists(path):
+        return HttpResponse(200, "{\"t\":0}", headers)
+    return HttpResponse(200, nox.fs.read_to_string(path), headers)
+
+def _bind_core() -> None:
     if _bound != 0:
         return
     nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login)
     nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
-    nyx.ui_rpc_reg.register(_registry, "notes.list", 0, _list_rpc)
-    nyx.ui_rpc_reg.register(_registry, "notes.create", 1, _create)
-    nyx.ui_rpc_reg.register(_registry, "notes.delete", 1, _delete)
-    nyx.ui_rpc_reg.register(_registry, "board.page", 0, _board)
     nyx.ui_rpc_reg.register(_registry, "files.list", 0, _files_list_rpc)
     nyx.ui_rpc_reg.register(_registry, "files.upload", 1, _upload)
     nyx.ui_rpc_reg.register(_registry, "files.upload_begin", 1, _upload_begin)
@@ -574,12 +701,34 @@ def _bind_registry() -> None:
     nyx.ui_rpc_reg.register(_registry, "rpc.catalog", 0, _rpc_catalog)
     nyx.ui_rpc_reg.use_before(_registry, _idem_before)
     nyx.ui_rpc_reg.use_after(_registry, _idem_after)
+
+def _bind_demo_notes() -> None:
+    # Ornek not defteri CRUD — uretim uygulamalari install_core + kendi op'lari kullanir.
+    nyx.ui_rpc_reg.register(_registry, "notes.list", 0, _list_rpc)
+    nyx.ui_rpc_reg.register(_registry, "notes.create", 1, _create)
+    nyx.ui_rpc_reg.register(_registry, "notes.delete", 1, _delete)
+    nyx.ui_rpc_reg.register(_registry, "board.page", 0, _board)
+
+def _bind_registry() -> None:
+    if _bound != 0:
+        return
+    _bind_core()
+    _bind_demo_notes()
     nyx.ui_rpc_reg.freeze(_registry)
     _bound = 1
 
 def registry() -> Registry:
     _bind_registry()
     return _registry
+
+def install_core(application: Application) -> None:
+    # Framework cekirdegi: oturum, dosya, katalog. Not defteri demo yok.
+    _seed(application.db)
+    if _bound == 0:
+        _bind_core()
+        nyx.ui_rpc_reg.freeze(_registry)
+        _bound = 1
+    _install_routes(application)
 
 def _rpc(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key
@@ -663,15 +812,16 @@ def _download(application: Application, ctx: Context) -> HttpResponse:
     headers["Content-Disposition"] = "attachment; filename=\"" + rows[0].get_str(1) + "\""
     return HttpResponse(200, body, headers)
 
-def install(application: Application) -> None:
-    _seed(application.db)
-    _bind_registry()
+def _install_routes(application: Application) -> None:
     if not nox.fs.exists(_STORAGE_ROOT):
         nox.fs.create_dir_all(_STORAGE_ROOT)
     if not nox.fs.exists(_STAGING_ROOT):
         nox.fs.create_dir_all(_STAGING_ROOT)
+    _purge_stale(application.db)
     application.router.get("/ui/session", _session_route(application))
     application.router.post("/ui/rpc", _rpc_route(application))
+    application.router.get("/ui/rpc/ops", _ops_public)
+    application.router.get("/ui/runtime/reload.json", _reload_token)
     application.router.post("/ui/upload", _upload_route(application))
     application.router.post("/ui/upload/stream", _upload_stream_route(application))
     application.router.get("/ui/download", _download_route(application))
@@ -714,6 +864,12 @@ def install(application: Application) -> None:
     application.router.get("/ui/spike/ui-worker.js", _serve_file)
     application.router.get("/ui/spike/thread-host.js", _serve_file)
     application.router.get("/ui/styles/base.css", _serve_file)
+
+def install(application: Application) -> None:
+    # Geri uyum: cekirdek + not defteri demo.
+    _seed(application.db)
+    _bind_registry()
+    _install_routes(application)
 
 def _session_route(application: Application) -> (Context) -> HttpResponse:
     def handler(ctx: Context) -> HttpResponse:

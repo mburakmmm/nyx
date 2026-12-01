@@ -1,17 +1,49 @@
-/** Read ops iptal edilebilir; mutation olay kuyruğuyla iptal edilmez. */
+/** Cancel politikası: registry `kind` tek kaynak. Bilinmeyen op = iptal yok. */
 
-export const MUTATE_OPS = new Set([
-  "session.login",
-  "session.logout",
-  "notes.create",
-  "notes.delete",
-  "posts.create",
-  "posts.delete",
-  "files.upload",
-  "files.upload_begin",
-  "files.upload_chunk",
-  "files.upload_commit",
-]);
+let mutateOps = new Set();
+let knownOps = new Set();
+let catalogLoaded = false;
+
+export function applyOpsCatalog(ops) {
+  const nextMut = new Set();
+  const nextKnown = new Set();
+  let i = 0;
+  while (ops && i < ops.length) {
+    const row = ops[i];
+    if (row && typeof row.op === "string") {
+      nextKnown.add(row.op);
+      if (row.kind === "mutate") nextMut.add(row.op);
+    }
+    i += 1;
+  }
+  mutateOps = nextMut;
+  knownOps = nextKnown;
+  catalogLoaded = true;
+}
+
+export async function loadOpsCatalog(pageOrigin) {
+  if (!pageOrigin) return;
+  try {
+    const response = await fetch(String(pageOrigin).replace(/\/$/, "") + "/ui/rpc/ops", {
+      credentials: "same-origin",
+    });
+    if (!response.ok) return;
+    const json = await response.json();
+    if (json && Array.isArray(json.ops)) applyOpsCatalog(json.ops);
+  } catch {
+    /* katalog yoksa güvenli varsayılan */
+  }
+}
+
+export function isMutateOp(op) {
+  if (typeof op !== "string" || op.length === 0) return true;
+  if (catalogLoaded) {
+    if (!knownOps.has(op)) return true;
+    return mutateOps.has(op);
+  }
+  if (op.endsWith(".list") || op.endsWith(".page") || op === "rpc.catalog" || op.endsWith(".get")) return false;
+  return true;
+}
 
 export function isCancellableFetch(url, req) {
   let path = "";
@@ -27,8 +59,8 @@ export function isCancellableFetch(url, req) {
     try {
       const text = typeof req.body === "string" ? req.body : new TextDecoder().decode(req.body);
       const op = JSON.parse(text).op;
-      if (typeof op === "string" && MUTATE_OPS.has(op)) return false;
-      return true;
+      if (typeof op !== "string") return false;
+      return !isMutateOp(op);
     } catch {
       return false;
     }
@@ -44,7 +76,7 @@ export function ensureIdempotency(bodyBytes) {
     return bodyBytes;
   }
   if (!parsed || typeof parsed.op !== "string") return bodyBytes;
-  if (!MUTATE_OPS.has(parsed.op)) return bodyBytes;
+  if (!isMutateOp(parsed.op)) return bodyBytes;
   if (typeof parsed.idem === "string" && parsed.idem.length > 0) return bodyBytes;
   const id =
     typeof crypto !== "undefined" && crypto.randomUUID

@@ -194,6 +194,26 @@ export function syncElement(el, node) {
     el.dataset.nyxPager = node.text;
     return;
   }
+  if (node.kind === "vlist") {
+    el.setAttribute("role", "list");
+    if (node.event) el.setAttribute("data-nyx-event", node.event);
+    const bits = node.text.split(",");
+    const start = Math.max(0, parseInt(bits[0] || "0", 10) || 0);
+    const size = Math.max(1, parseInt(bits[1] || "10", 10) || 10);
+    const total = Math.max(0, parseInt(bits[2] || "0", 10) || 0);
+    const row = Math.max(1, parseInt(bits[3] || "28", 10) || 28);
+    el.dataset.nyxVlist = node.text;
+    el.dataset.nyxRow = String(row);
+    el.dataset.nyxStart = String(start);
+    el.dataset.nyxTotal = String(total);
+    el.style.setProperty("--nyx-vlist-row", row + "px");
+    el.style.paddingTop = String(start * row) + "px";
+    const shown = Math.min(size, Math.max(0, total - start));
+    el.style.paddingBottom = String(Math.max(0, total - start - shown) * row) + "px";
+    el.style.maxHeight = String(size * row) + "px";
+    el.setAttribute("aria-label", "liste " + String(start + 1) + "–" + String(start + shown) + " / " + String(total));
+    return;
+  }
   if (node.kind === "page_bar") {
     el.dataset.nyxPager = node.text;
     const bits = node.text.split(",");
@@ -321,7 +341,7 @@ export function syncElement(el, node) {
     else el.setAttribute("hidden", "");
     el.dataset.nyxFocus = open && !was ? "open" : !open && was ? "close" : "";
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list" || node.kind === "wizard" || node.kind === "spark" || node.kind === "series" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "breadcrumb" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover" || node.kind === "pager" || node.kind === "page_bar") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "tabs" || node.kind === "panel" || node.kind === "modal" || node.kind === "table" || node.kind === "tr" || node.kind === "bars" || node.kind === "scaffold" || node.kind === "card" || node.kind === "list" || node.kind === "wizard" || node.kind === "spark" || node.kind === "series" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "breadcrumb" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover" || node.kind === "pager" || node.kind === "page_bar" || node.kind === "vlist") {
     return;
   }
   if (el.textContent !== node.text) el.textContent = node.text;

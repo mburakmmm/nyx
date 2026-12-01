@@ -4,10 +4,10 @@
 
 import { NoxExit } from "./host.js";
 import { escapeField, patchTree, readHost, splitFrames } from "./mount.js";
-import { ensureIdempotency, isCancellableFetch } from "./cancel.js";
+import { ensureIdempotency, isCancellableFetch, loadOpsCatalog } from "./cancel.js";
 import { uploadFileChunked } from "./upload.js";
 
-export { isCancellableFetch } from "./cancel.js";
+export { isCancellableFetch, loadOpsCatalog } from "./cancel.js";
 
 export const EVENT_URL = "http://nyx-ui.invalid/event";
 const UI_ORIGIN = "http://nyx-ui.invalid";
@@ -443,6 +443,23 @@ export class UiSession extends UiDriver {
     this._pageMark = "";
     this._bp = "";
     this._onResize = null;
+    this._vlistBound = new WeakSet();
+    this._vlistOffset = new Map();
+    this._hydrated = false;
+
+    this.onScroll = (event) => {
+      const target = event.target;
+      if (!target || !target.classList || !target.classList.contains("nyx-vlist")) return;
+      if (!this.parent.contains(target)) return;
+      const name = target.getAttribute("data-nyx-event");
+      if (!name) return;
+      const row = Math.max(1, parseInt(target.dataset.nyxRow || "28", 10) || 28);
+      const offset = Math.max(0, Math.floor(target.scrollTop / row));
+      const prev = this._vlistOffset.get(name);
+      if (prev === offset) return;
+      this._vlistOffset.set(name, offset);
+      this.send("scroll " + name + " " + String(offset));
+    };
 
     this.onClick = (event) => {
       const skip = event.target && event.target.closest ? event.target.closest(".nyx-skip") : null;
@@ -569,7 +586,26 @@ export class UiSession extends UiDriver {
     parent.addEventListener("keydown", this.onKey);
     parent.addEventListener("input", this.onInput);
     parent.addEventListener("change", this.onChange);
-    this.listeners = 4;
+    parent.addEventListener("scroll", this.onScroll, true);
+    this.listeners = 5;
+  }
+
+  hydrateFromSsr() {
+    if (this._hydrated || typeof document === "undefined") return;
+    this._hydrated = true;
+    const mark = document.getElementById("nyx-ssr-wire");
+    if (!mark) return;
+    let wire = "";
+    try {
+      wire = JSON.parse(mark.textContent || "\"\"");
+    } catch {
+      wire = mark.textContent || "";
+    }
+    mark.remove();
+    if (typeof wire !== "string" || wire.trim().length === 0) return;
+    this.parent.replaceChildren();
+    patchTree(this.parent, wire, this.live);
+    this._afterPaint();
   }
 
   send(line) {
@@ -582,6 +618,9 @@ export class UiSession extends UiDriver {
   }
 
   async start(source) {
+    await loadOpsCatalog(this.pageOrigin || (typeof location !== "undefined" ? location.origin : ""));
+    this.hydrateFromSsr();
+    this._armReloadWatch();
     if (this.local || typeof Worker !== "function") return super.start(source);
     let worker;
     try {
@@ -721,9 +760,43 @@ export class UiSession extends UiDriver {
     }
   }
 
+  _armReloadWatch() {
+    if (typeof document === "undefined" || this._reloadTimer) return;
+    const origin = this.pageOrigin || location.origin;
+    let last = "";
+    this._reloadTimer = setInterval(async () => {
+      if (this.disposed) return;
+      try {
+        const response = await fetch(origin + "/ui/runtime/reload.json", { cache: "no-store" });
+        if (!response.ok) return;
+        const text = await response.text();
+        if (last.length === 0) {
+          last = text;
+          return;
+        }
+        if (text !== last) location.reload();
+      } catch {
+        /* yok */
+      }
+    }, 1000);
+  }
+
   _afterPaint() {
     if (typeof document === "undefined" || this.disposed) return;
     this._armResize();
+    const lists = this.parent.querySelectorAll(".nyx-vlist");
+    let vi = 0;
+    while (vi < lists.length) {
+      const list = lists[vi];
+      if (!this._vlistBound.has(list)) {
+        this._vlistBound.add(list);
+        const start = Math.max(0, parseInt(list.dataset.nyxStart || "0", 10) || 0);
+        const row = Math.max(1, parseInt(list.dataset.nyxRow || "28", 10) || 28);
+        const want = start * row;
+        if (Math.abs(list.scrollTop - want) > row) list.scrollTop = want;
+      }
+      vi += 1;
+    }
     const col = this.parent.querySelector(".nyx-scaffold > .nyx-column");
     if (col) {
       const markEl = col.querySelector(":scope > .nyx-heading, :scope > .nyx-image + .nyx-heading");
@@ -749,6 +822,10 @@ export class UiSession extends UiDriver {
   }
 
   dispose() {
+    if (this._reloadTimer) {
+      clearInterval(this._reloadTimer);
+      this._reloadTimer = null;
+    }
     if (this._toastTimer) {
       clearTimeout(this._toastTimer);
       this._toastTimer = null;
@@ -764,6 +841,7 @@ export class UiSession extends UiDriver {
       this.parent.removeEventListener("keydown", this.onKey);
       this.parent.removeEventListener("input", this.onInput);
       this.parent.removeEventListener("change", this.onChange);
+      this.parent.removeEventListener("scroll", this.onScroll, true);
       this.listeners = 0;
     }
     if (this._onPop && typeof window !== "undefined") window.removeEventListener("popstate", this._onPop);

@@ -17,6 +17,11 @@ click: Event = nyx.ui_session.parse_event("click inc")
 nox.test.assert_eq_str(click.kind, "click", "click kind")
 nox.test.assert_eq_str(click.name, "inc", "click name")
 
+scroll: Event = nyx.ui_session.parse_event("scroll feed_scroll 40")
+nox.test.assert_eq_str(scroll.kind, "scroll", "scroll kind")
+nox.test.assert_eq_str(scroll.name, "feed_scroll", "scroll name")
+nox.test.assert_eq_str(scroll.value, "40", "scroll offset")
+
 stop: Event = nyx.ui_session.parse_event("stop\n")
 nox.test.assert_eq_str(stop.kind, "stop", "stop")
 

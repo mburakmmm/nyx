@@ -2,6 +2,7 @@
 # SEO / ilk boya için meta + iskelet üretir.
 
 import nox.fs
+import nox.json
 import nox.strings
 
 class SsrError(Exception):
@@ -77,12 +78,19 @@ def _safe_path(path: str, label: str) -> str:
         raise SsrError(label + " bos")
     if nox.strings.contains(path, "://"):
         raise SsrError(label + " mutlak URL olamaz")
+    if nox.strings.starts_with(path, "//"):
+        raise SsrError(label + " protokol-goreli olamaz")
+    if nox.strings.contains(path, "\\"):
+        raise SsrError(label + " ters egik cizgi yok")
     if nox.strings.contains(path, ".."):
         raise SsrError(label + " gecersiz")
     if not nox.strings.starts_with(path, "/"):
         raise SsrError(label + " / ile baslamali")
-    if nox.strings.contains(path, "\"") or nox.strings.contains(path, "'") or nox.strings.contains(path, "\n"):
+    if nox.strings.contains(path, "\"") or nox.strings.contains(path, "'") or nox.strings.contains(path, "\n") or nox.strings.contains(path, " "):
         raise SsrError(label + " gecersiz karakter")
+    # Yalnizca ayni-koken kok-bagil: /ui/... veya /assets/...
+    if not nox.strings.starts_with(path, "/ui/") and path != "/ui" and not nox.strings.starts_with(path, "/assets/"):
+        raise SsrError(label + " yalniz /ui veya /assets")
     return path
 
 def _safe_lang(lang: str) -> str:
@@ -111,6 +119,17 @@ def shell(
     body_mark: str,
     lang: str
 ) -> str:
+    return shell_hydrate(title, description, wasm_path, session_module, body_mark, lang, "")
+
+def shell_hydrate(
+    title: str,
+    description: str,
+    wasm_path: str,
+    session_module: str,
+    body_mark: str,
+    lang: str,
+    wire: str
+) -> str:
     t: str = escape_text(title)
     d: str = escape_attr(description)
     wasm: str = escape_js_string(_safe_path(wasm_path, "wasm_path"))
@@ -127,7 +146,15 @@ def shell(
     out = out + "  <link rel=\"stylesheet\" href=\"/ui/styles/base.css\">\n"
     out = out + "</head>\n<body>\n"
     out = out + "  <noscript><p>" + mark + " — JavaScript gerekir.</p></noscript>\n"
-    out = out + "  <div id=\"app\" data-nyx-ssr=\"1\"><p class=\"nyx-muted\">" + mark + "</p></div>\n"
+    out = out + "  <div id=\"app\" data-nyx-ssr=\"1\" data-nyx-hydrate=\""
+    if len(wire) > 0:
+        out = out + "1"
+    else:
+        out = out + "0"
+    out = out + "\"><p class=\"nyx-muted\">" + mark + "</p></div>\n"
+    if len(wire) > 0:
+        # JSON string: </script> kirilmaz, istemci JSON.parse ile tel alir.
+        out = out + "  <script type=\"application/json\" id=\"nyx-ssr-wire\">" + nox.json.dump_string(wire) + "</script>\n"
     out = out + "  <script type=\"module\">\n"
     out = out + "    import { UiSession } from \"" + mod + "\";\n"
     out = out + "    const root = document.getElementById(\"app\");\n"
@@ -139,4 +166,8 @@ def shell(
 
 def write_page(path: str, title: str, description: str, wasm_path: str, lang: str) -> None:
     html: str = shell(title, description, wasm_path, "/ui/runtime/session.js", title, lang)
+    nox.fs.write_string(path, html)
+
+def write_page_hydrate(path: str, title: str, description: str, wasm_path: str, lang: str, wire: str) -> None:
+    html: str = shell_hydrate(title, description, wasm_path, "/ui/runtime/session.js", title, lang, wire)
     nox.fs.write_string(path, html)

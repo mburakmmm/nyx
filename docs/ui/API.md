@@ -15,7 +15,8 @@ Metin: `text`, `copy`, `heading`, `label`, `error`, `notice`, `toast`, `badge`, 
 Girdi: `field`, `field_block`, `secret`, `area`, `number`, `choice`, `option`, `check`, `file`, `toggle`, `radio_group`, `radio`, `search_choice`, `date_field`  
 Düzen: `box`, `row`, `column`, `grid`, `sidebar`, `scaffold`, `app_bar`, `drawer`, `card`, `divider`, `spacer`, `pad`, `gap`, `align`, `justify`, `grow`, `surface`, `wrap`, `width`, `max_width`, `scroll`, `stack`, `layer`, `scroll_box`  
 Kabuk ek: `nav_rail`, `bottom_bar`, `breadcrumb`, `crumb`, `split`  
-Liste: `list_view`, `list_tile`, `chip`, `skeleton`, `empty_state`, `paged_list`, `page_controls`  
+Liste: `list_view`, `list_tile`, `chip`, `skeleton`, `empty_state`, `paged_list`, `page_controls`, `virtual_list`  
+ 
 Gezinme UI: `tabs`, `tab`, `panel`, `modal`, `wizard`, `step`, `link`, `image`, `menu`, `menu_item`, `popover`  
 Tablo: `sheet`, `line`, `head_cell`, `cell`, `action_cell`  
 Ölçü: `meter`, `bars`, `bar`, `sparkline`, `spark_point`, `series`, `series_point`  
@@ -154,17 +155,19 @@ nyx.ui.bar(chart, "alfa", 24, "b1")
 
 `nyx.ui_net`: `get_session`, `post_rpc` — aynı köken. İstemci yalnız `http://nyx-ui.invalid/...` ister; host sayfa kökenine çevirir.
 
-RPC kayıt defteri: `nyx.ui_rpc_reg` — `register` (yinelenen op → `RpcRegError`), `use_before` / `use_after`, `freeze`. `ops_json` kaçışlıdır. `nyx.ui_rpc.install` bağlayıp dondurur. `rpc.catalog` op listesini döner.
+RPC kayıt defteri: `nyx.ui_rpc_reg` — `register` (yinelenen op → `RpcRegError`), `use_before` / `use_after`, `freeze`. `ops_json` kaçışlıdır. `nyx.ui_rpc.install` (çekirdek + not defteri demo) veya `install_core` (yalnız oturum/dosya/katalog). `rpc.catalog` / `GET /ui/rpc/ops` op listesini döner.
 
-İptal: host yalnız **read** RPC’yi iptal eder; `mutate` tamamlanır. Mutation gövdesinde isteğe bağlı `idem` (host eksikse üretir); aynı anahtar aynı yanıtı döner (`ui_idem`).
+İptal: host yalnız **read** RPC’yi iptal eder; `mutate` tamamlanır (katalog `kind`). Mutation gövdesinde isteğe bağlı `idem` (host eksikse üretir); aynı anahtar+hash aynı yanıtı döner (`ui_idem`, TTL/scope).
 
-Dosya yükleme: ≤64 KiB tek `files.upload`; daha büyük dosyalar `files.upload_begin` / `upload_chunk` (≤256 KiB) / `upload_commit` (toplam ≤8 MiB). İndirme: `GET /ui/download?id=N`. `post_rpc_idem` yardımcı.
+Dosya yükleme: ≤64 KiB tek `files.upload`; daha büyük dosyalar `files.upload_begin` / `upload_chunk` (≤256 KiB, UUID+offset) / `upload_commit` (toplam ≤8 MiB, TTL/kota). İndirme: `GET /ui/download?id=N`. `post_rpc_idem` yardımcı.
 
-Köprü: `/ui/runtime/` (`protocol`, `elements`, `sync`, `tree`, `cancel`, `upload`, `session`). Derleme: `nyx ui build|dev` (import izler). SSR: `nyx.ui_ssr.shell(..., lang)` — yol doğrulama + JS string kaçışı.
+Köprü: `/ui/runtime/` (`protocol`, `elements`, `sync`, `tree`, `cancel`, `upload`, `session`). Derleme: `nyx ui build|dev [serve]` (import izler, `reload.json`). SSR: `shell` / `shell_hydrate` / `write_page_hydrate` — same-origin yol + JS kaçışı + isteğe bağlı tel hydrate.
+
+`virtual_list(total, window_start, window_size, row_height, event, key)` — host `scroll <event> <offset>` gönderir.
 
 Tema: `theme` tone `forest|slate|ink|sand|rose`. `theme_tokens(radius, font, motion, space)`.
 
-Kurulum: `nyx.ui_rpc.install(application)`.
+Kurulum: `nyx.ui_rpc.install(application)` veya üretim için `install_core`.
 
 ## Hata türü
 

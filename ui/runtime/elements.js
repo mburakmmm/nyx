@@ -11,7 +11,7 @@ export function elementFor(node) {
     button.dataset.nyxIntent = intents[node.level] || "primary";
     return button;
   }
-  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel" || node.kind === "scaffold" || node.kind === "drawer" || node.kind === "list" || node.kind === "card" || node.kind === "spacer" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "pager" || node.kind === "page_bar" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover") {
+  if (node.kind === "box" || node.kind === "row" || node.kind === "column" || node.kind === "grid" || node.kind === "sidebar" || node.kind === "panel" || node.kind === "scaffold" || node.kind === "drawer" || node.kind === "list" || node.kind === "card" || node.kind === "spacer" || node.kind === "nav_rail" || node.kind === "bottom_bar" || node.kind === "split" || node.kind === "stack" || node.kind === "scroll" || node.kind === "layer" || node.kind === "pager" || node.kind === "page_bar" || node.kind === "vlist" || node.kind === "radios" || node.kind === "menu" || node.kind === "popover") {
     return document.createElement("div");
   }
   if (node.kind === "toggle") {

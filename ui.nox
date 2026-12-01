@@ -80,7 +80,7 @@ def _kind_ok(kind: str) -> bool:
         return True
     if kind == "menu" or kind == "menu_item" or kind == "popover" or kind == "tooltip":
         return True
-    if kind == "pager" or kind == "page_bar" or kind == "skip":
+    if kind == "pager" or kind == "page_bar" or kind == "skip" or kind == "vlist":
         return True
     return False
 
@@ -592,6 +592,24 @@ def page_controls(parent: Node, page: int, page_size: int, total: int, prev_even
     _attach(parent, child)
     button(child, "Önceki", prev_event, key + "_prev")
     button(child, "Sonraki", next_event, key + "_next")
+
+# Pencereleme: uygulama yalnız gorunen satirlari cocuk olarak ekler.
+# text: start,size,total,row_px — scroll olayi "scroll <event> <offset>"
+def virtual_list(parent: Node, total: int, window_start: int, window_size: int, row_height: int, event: str, key: str) -> Node:
+    if total < 0:
+        raise UiError("toplam negatif olamaz")
+    if window_start < 0:
+        raise UiError("pencere baslangici negatif olamaz")
+    if window_size < 1 or window_size > 200:
+        raise UiError("pencere boyutu 1 ile 200 arasinda olmali")
+    if row_height < 1 or row_height > 200:
+        raise UiError("satir yuksekligi gecersiz")
+    if len(event) == 0 or not _event_ok(event):
+        raise UiError("virtual list olay kimligi gecersiz")
+    packed: str = str(window_start) + "," + str(window_size) + "," + str(total) + "," + str(row_height)
+    child: Node = Node("vlist", key, packed, 0, event)
+    _attach(parent, child)
+    return child
 
 def skip_link(parent: Node, label: str, target: str, key: str) -> None:
     if len(target) == 0 or not _event_ok(target):

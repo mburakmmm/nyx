@@ -1,6 +1,6 @@
 // Nyx UI protokol + patchTree ölçümü (Node, jsdom yok — saf parse).
 import { performance } from "node:perf_hooks";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { escapeField, parseTree, splitFrames } from "../../ui/runtime/protocol.js";
 
 function frame(n) {
@@ -51,6 +51,11 @@ while (i < results.length) {
 lines.push("");
 lines.push("Tarih: " + new Date().toISOString());
 lines.push("Not: DOM patchTree tarayıcıda ölçülür; burada protokol ayrıştırması.");
-const body = lines.join("\n") + "\n";
-writeFileSync(new URL("./RESULTS.md", import.meta.url), body);
-console.log(body);
+const protocol = lines.join("\n").trimEnd();
+const outPath = new URL("./RESULTS.md", import.meta.url);
+let prior = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
+const restMatch = prior.match(/\n## /);
+const rest = restMatch ? prior.slice(restMatch.index) : "";
+const body = protocol + (rest.length > 0 ? rest : "\n") + (rest.endsWith("\n") ? "" : "\n");
+writeFileSync(outPath, body.endsWith("\n") ? body : body + "\n");
+console.log(protocol + "\n");

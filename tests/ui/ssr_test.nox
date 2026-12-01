@@ -27,3 +27,18 @@ nox.test.assert_eq_int(bad2, 1, "path traversal reddi")
 
 en: str = nyx.ui_ssr.shell("Hi", "Desc", "/ui/a.wasm", "/ui/runtime/session.js", "Loading", "en")
 nox.test.assert_true(nox.strings.contains(en, "lang=\"en\""), "lang en")
+nox.test.assert_true(nox.strings.contains(en, "data-nyx-hydrate=\"0\""), "hydrate off")
+
+wire: str = "nyx-ui 1\nN root heading root  Başlık 1\n"
+hyd: str = nyx.ui_ssr.shell_hydrate("Hi", "Desc", "/ui/a.wasm", "/ui/runtime/session.js", "Loading", "en", wire)
+nox.test.assert_true(nox.strings.contains(hyd, "data-nyx-hydrate=\"1\""), "hydrate on")
+nox.test.assert_true(nox.strings.contains(hyd, "id=\"nyx-ssr-wire\""), "wire script")
+nox.test.assert_true(nox.strings.contains(hyd, "nyx-ui 1"), "wire body")
+
+slash: int = 0
+try:
+    nyx.ui_ssr.shell("t", "d", "//evil.example/x.wasm", "/ui/runtime/session.js", "m", "en")
+    slash = 0
+except SsrError:
+    slash = 1
+nox.test.assert_eq_int(slash, 1, "protokol-göreli reddi")

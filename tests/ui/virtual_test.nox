@@ -1,0 +1,31 @@
+import nox.strings
+import nox.test
+import nyx.ui
+from nyx.ui import Node, UiError
+
+page: Node = nyx.ui.root()
+vl: Node = nyx.ui.virtual_list(page, 1000, 40, 20, 28, "feed_scroll", "vl")
+nyx.ui.text(vl, "satır 40", "r40")
+nyx.ui.text(vl, "satır 41", "r41")
+wire: str = nyx.ui.render(page)
+nox.test.assert_true(nox.strings.contains(wire, " vlist "), "kind")
+nox.test.assert_true(nox.strings.contains(wire, "40,20,1000,28"), "pack")
+nox.test.assert_true(nox.strings.contains(wire, " feed_scroll "), "event")
+
+bad: int = 0
+try:
+    nyx.ui.virtual_list(page, -1, 0, 10, 28, "x", "bad")
+    bad = 0
+except UiError:
+    bad = 1
+nox.test.assert_eq_int(bad, 1, "negatif total")
+
+bad2: int = 0
+try:
+    nyx.ui.virtual_list(page, 10, 0, 201, 28, "x", "bad2")
+    bad2 = 0
+except UiError:
+    bad2 = 1
+nox.test.assert_eq_int(bad2, 1, "pencere tavanı")
+
+print("virtual_test ok")
