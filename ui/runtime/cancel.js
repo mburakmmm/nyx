@@ -14,8 +14,9 @@ export function applyOpsCatalog(ops) {
     const row = ops[i];
     if (row && typeof row.op === "string") {
       nextKnown.add(row.op);
-      if (row.kind === "mutate") nextMut.add(row.op);
-      snap.push({ op: row.op, kind: row.kind === "mutate" ? "mutate" : "read" });
+      const kind = row.kind === "read" ? "read" : "mutate";
+      if (kind === "mutate") nextMut.add(row.op);
+      snap.push({ op: row.op, kind });
     }
     i += 1;
   }

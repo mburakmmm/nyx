@@ -3,12 +3,14 @@
 # jobs work ayri bir noxc programidir.
 
 import nox.fs
+import nox.http
 import nox.os
 import nox.process
 import nox.strings
 import nox.time
 from nox.fs import FileMetadata, FsError
 from nox.os import OsError
+from nox.http import HttpResponse
 from nox.process import ProcessError
 from nox.sqlite import Connection
 
@@ -37,7 +39,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.25"
+    return "0.30.26"
 
 def templates_root() -> str:
     root: str = ""
@@ -242,9 +244,24 @@ def _spawn_ui_dev_server() -> int:
     if not nox.fs.exists("ui/runtime"):
         nox.fs.create_dir_all("ui/runtime")
     spawn _ui_dev_server_fiber(log_path)
-    nox.time.sleep_ms(400)
-    print("serve http://127.0.0.1:8766/ (log " + log_path + ")")
+    _wait_ui_dev_ready()
+    print("serve http://127.0.0.1:8766/ (log " + log_path + "; canli log surec bitince yazilir)")
     return 0
+
+def _wait_ui_dev_ready() -> None:
+    i: int = 0
+    headers: dict[str, str] = {}
+    while i < 25:
+        try:
+            resp: HttpResponse = nox.http.request("GET", "http://127.0.0.1:8766/ui/rpc/ops", "", headers, 400)
+            if resp.status == 200:
+                print("serve ready")
+                return
+        except:
+            skip: int = 0
+        nox.time.sleep_ms(200)
+        i = i + 1
+    print("serve henuz yanit vermedi")
 
 async def _ui_dev_server_fiber(log_path: str) -> None:
     try:

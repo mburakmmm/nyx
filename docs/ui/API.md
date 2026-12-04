@@ -155,9 +155,9 @@ nyx.ui.bar(chart, "alfa", 24, "b1")
 
 `nyx.ui_net`: `get_session`, `post_rpc` — aynı köken. İstemci yalnız `http://nyx-ui.invalid/...` ister; host sayfa kökenine çevirir.
 
-RPC kayıt defteri: `nyx.ui_rpc_reg` — `register` (yinelenen op → `RpcRegError`), `use_before` / `use_after`, `freeze`. `ops_json` kaçışlıdır. `nyx.ui_rpc.install` (çekirdek + not defteri demo) veya `install_core` (schema + oturum/dosya/katalog; demo kullanıcı/route/op yok). `rpc.catalog` / `GET /ui/rpc/ops` op listesini döner.
+RPC kayıt defteri: `nyx.ui_rpc_reg`. `install` / `install_core` registry’yi `db_path`+`secret` anahtarıyla uygulamaya bağlar (`registry_for`). `GET /ui/rpc/ops` o uygulamanın kataloğunu döner.
 
-İptal: host yalnız **read** RPC’yi iptal eder; katalog yoksa veya bilinmeyen op’ta iptal yok. Worker ana thread katalog anlık görüntüsünü alır. Mutation `idem`: pending lease + stale reclaim; hash `generation`/`csrf`/`idem` hariç.
+İptal: katalog yoksa, bilinmeyen op’ta veya `kind` `read` değilse iptal yok. Mutation `idem`: TaskLocal fence + `lease_ms`; süresi dolmuş lease aynı sahip+hash için fence değiştirerek alınır. Hash iç içe nesnelerde kanoniktir; kökte `generation`/`csrf`/`idem` yoktur.
 
 Dosya yükleme: ≤64 KiB tek `files.upload`; chunked: UUID+offset+CAS, commit `state=committing`, gerçek içerik SHA-256, FS/DB onarım. İndirme: `GET /ui/download?id=N`.
 

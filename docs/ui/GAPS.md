@@ -35,3 +35,4 @@ Kaynak faz: **Faz 12**. Kapanış: **Faz 14**. Geniş modern UI: Faz 15–20. Re
 - 0.30.23: registry/SSR sertleştirme, idempotency, chunked upload, import watch, DOM bench
 - 0.30.24: atomik idem, upload UUID/TTL, hydrate, virtual_list, browser bench, install_core, ui dev serve
 - 0.30.25: pending reclaim, hash kapsamı, gerçek checksum, commit CAS, worker katalog, SSR script escape, demosuz install_core
+- 0.30.26: uygulama-yerel registry, TaskLocal fence/lease, committing kurtarma, CPU/frame bench

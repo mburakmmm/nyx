@@ -23,9 +23,11 @@ Not: stub DOM; tarayıcı layout/paint yok.
 
 | iş | rounds | total_ms | per_ms |
 |---|---:|---:|---:|
-| patchTree_200_browser | 40 | 1333.50 | 33.3375 |
-| patchTree_200_browser_warm | 1 | 15.10 | 15.1000 |
+| patchTree_200_cpu | 40 | 39.90 | 0.9975 |
+| patchTree_200_frame | 40 | 4445.20 | 111.1300 |
+| patchTree_200_cpu_warm | 1 | 8.80 | 8.8000 |
+| patchTree_200_frame_warm | 1 | 875.00 | 875.0000 |
 
-Tarih: 2026-12-01T06:50:27.228Z
-Not: Playwright Chromium; gerçek layout/paint dahil.
+Tarih: 2026-12-04T15:55:03.616Z
+Not: cpu = yalniz patchTree; frame = patch + iki animation frame. 60 Hz'de frame ~33 ms bekler.
 

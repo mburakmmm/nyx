@@ -42,22 +42,33 @@ const paint = () => new Promise((resolve) => {
 window.__nyxBench = async (wire, rounds) => {
   const parent = document.getElementById("app");
   const live = new Map();
+  const alt = wire.replace("satır 0", "satır 0x").replace("satır 1", "satır 1x");
   const warm = performance.now();
   patchTree(parent, wire, live);
+  const warmCpu = performance.now() - warm;
   await paint();
-  const warmMs = performance.now() - warm;
-  // Degisen alt agac: hot path yalnizca ayni dugumu sync etmesin.
-  const alt = wire.replace("satır 0", "satır 0x").replace("satır 1", "satır 1x");
-  let total = 0;
+  const warmFrame = performance.now() - warm;
+  let cpu = 0;
+  let frame = 0;
   let r = 0;
   while (r < rounds) {
     const t0 = performance.now();
     patchTree(parent, r % 2 === 0 ? alt : wire, live);
+    const t1 = performance.now();
+    cpu += t1 - t0;
     await paint();
-    total += performance.now() - t0;
+    frame += performance.now() - t0;
     r += 1;
   }
-  return { warm_ms: warmMs, total_ms: total, per_ms: total / rounds, rounds };
+  return {
+    warm_cpu_ms: warmCpu,
+    warm_frame_ms: warmFrame,
+    cpu_ms: cpu,
+    frame_ms: frame,
+    cpu_per_ms: cpu / rounds,
+    frame_per_ms: frame / rounds,
+    rounds,
+  };
 };
 </script>
 </body></html>
@@ -107,11 +118,13 @@ try {
   const rows = [
     "| iş | rounds | total_ms | per_ms |",
     "|---|---:|---:|---:|",
-    `| patchTree_200_browser | ${result.rounds} | ${result.total_ms.toFixed(2)} | ${result.per_ms.toFixed(4)} |`,
-    `| patchTree_200_browser_warm | 1 | ${result.warm_ms.toFixed(2)} | ${result.warm_ms.toFixed(4)} |`,
+    `| patchTree_200_cpu | ${result.rounds} | ${result.cpu_ms.toFixed(2)} | ${result.cpu_per_ms.toFixed(4)} |`,
+    `| patchTree_200_frame | ${result.rounds} | ${result.frame_ms.toFixed(2)} | ${result.frame_per_ms.toFixed(4)} |`,
+    `| patchTree_200_cpu_warm | 1 | ${result.warm_cpu_ms.toFixed(2)} | ${result.warm_cpu_ms.toFixed(4)} |`,
+    `| patchTree_200_frame_warm | 1 | ${result.warm_frame_ms.toFixed(2)} | ${result.warm_frame_ms.toFixed(4)} |`,
     "",
     "Tarih: " + stamp,
-    "Not: Playwright Chromium; gerçek layout/paint dahil.",
+    "Not: cpu = yalniz patchTree; frame = patch + iki animation frame. 60 Hz'de frame ~33 ms bekler.",
   ].join("\n");
   const outPath = join(import.meta.dirname, "RESULTS.md");
   let prev = "";
