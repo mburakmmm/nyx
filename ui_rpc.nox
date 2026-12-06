@@ -7,6 +7,7 @@ import nox.json
 import nox.strings
 import nox.time
 import nox.uuid
+import nyx.accounts
 import nyx.base64
 import nyx.csrf
 import nyx.ctrl
@@ -23,6 +24,7 @@ from nox.json import JsonError
 from nox.router import Context
 from nox.sqlite import Connection
 from nyx.app import Application
+from nyx.auth_engine import AuthEngineError
 from nyx.base64 import Base64Error
 from nyx.storage import StorageError
 from nyx.ui_rpc_reg import Registry
@@ -34,10 +36,9 @@ _UPLOAD_TTL_MS: int = 3600000
 _UPLOAD_QUOTA: int = 20
 _IDEM_TTL_MS: int = 86400000
 _IDEM_PENDING_MS: int = 120000
-_STORAGE_ROOT: str = "examples/ui/db/files"
-_STAGING_ROOT: str = "examples/ui/db/upload_staging"
 _app_keys: list[str] = []
 _app_regs: list[Registry] = []
+_accounts_keys: list[str] = []
 
 class IdemClaim:
     def __init__(self: IdemClaim) -> None:
@@ -56,6 +57,26 @@ def _ada_hash() -> str:
 def _bor_hash() -> str:
     return "$argon2id$v=19$m=19456,t=2,p=1$4f9yugZEC2Rro89ijcj8kr1g/4///F+5+vmDXQ4su6w$MABYe3gmeTFM7YtuO2p/Qi4I0cGHwZlzRPOfuTv/UJk"
 
+def _storage_root(application: Application) -> str:
+    return application.config.storage_path
+
+def _byte_quota(application: Application) -> int:
+    asked: int = application.config.storage_max_bytes
+    cap: int = nyx.storage.byte_cap()
+    if asked <= 0:
+        return 0
+    if asked > cap:
+        return cap
+    return asked
+
+def _fit_quota(application: Application, cap: int) -> int:
+    quota: int = _byte_quota(application)
+    if quota <= 0:
+        return 0
+    if cap < quota:
+        return cap
+    return quota
+
 def _owner() -> str:
     raw: str = nyx.runtime.session_json()
     if len(raw) == 0 or raw == "{}":
@@ -65,6 +86,8 @@ def _owner() -> str:
         idv: JsonValue = nox.json.get_or_null(v, "user_id")
         if nox.json.is_string(idv):
             return nox.json.as_string(idv)
+        if nox.json.is_number(idv):
+            return str(int(nox.json.as_number(idv)))
     except JsonError:
         return ""
     return ""
@@ -286,7 +309,38 @@ def _session(application: Application, ctx: Context) -> HttpResponse:
     secret: str = application.config.secret_key
     return _json(200, _envelope(secret, _owner(), -1, "", ""))
 
+def _accounts_on(application: Application) -> bool:
+    key: str = _app_key(application)
+    i: int = 0
+    while i < len(_accounts_keys):
+        if _accounts_keys[i] == key:
+            return True
+        i = i + 1
+    return False
+
+def _remember_accounts(application: Application) -> None:
+    key: str = _app_key(application)
+    if _accounts_on(application):
+        return
+    _accounts_keys.append(key)
+
+def _login_account(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    email: str = _field(v, "email")
+    password: str = _field(v, "password")
+    secret: str = application.config.secret_key
+    if len(email) == 0 or len(email) > 200 or len(password) == 0 or len(password) > 200:
+        return _json(400, _envelope(secret, "", gen, "", "gecersiz"))
+    try:
+        uid: int = nyx.accounts.authenticate(application, email, password)
+        nyx.accounts.open_session(uid)
+        who: str = str(uid)
+        return _json(200, _envelope(secret, who, gen, "", ""))
+    except AuthEngineError:
+        return _json(401, _envelope(secret, "", gen, "", "kimlik yok"))
+
 def _login(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    if _accounts_on(application):
+        return _login_account(application, v, gen)
     name: str = _field(v, "name")
     password: str = _field(v, "password")
     secret: str = application.config.secret_key
@@ -303,7 +357,10 @@ def _login(application: Application, v: JsonValue, gen: int) -> HttpResponse:
     return _json(200, _envelope(secret, name, gen, "", ""))
 
 def _logout(application: Application, gen: int) -> HttpResponse:
-    nyx.runtime.logout()
+    if _accounts_on(application):
+        nyx.accounts.logout(application)
+    else:
+        nyx.runtime.logout()
     return _json(200, _envelope(application.config.secret_key, "", gen, "", ""))
 
 def _list(application: Application, gen: int) -> HttpResponse:
@@ -399,10 +456,11 @@ def _upload(application: Application, v: JsonValue, gen: int) -> HttpResponse:
         raw: str = nyx.base64.decode(payload)
     except Base64Error:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
-    if len(raw) == 0 or len(raw) > _UPLOAD_MAX:
+    limit: int = _fit_quota(application, _UPLOAD_MAX)
+    if limit <= 0 or len(raw) == 0 or len(raw) > limit:
         return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
     try:
-        key: str = nyx.storage.store_limited(_STORAGE_ROOT, name, raw, _UPLOAD_MAX, "application/octet-stream")
+        key: str = nyx.storage.store_limited(_storage_root(application), name, raw, limit, "application/octet-stream", owner)
     except StorageError:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
     stmt: Statement = application.db.prepare("INSERT INTO ui_files (owner, name, stored, size) VALUES (?, ?, ?, ?)")
@@ -716,7 +774,10 @@ def _upload_begin(application: Application, v: JsonValue, gen: int) -> HttpRespo
     _recover_uploads(application.db)
     _purge_stale(application.db)
     try:
-        opened: list[str] = nyx.storage.open_for_append(_STORAGE_ROOT, name)
+        quota: int = _byte_quota(application)
+        if quota <= 0:
+            return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "kota"))
+        opened: list[str] = nyx.storage.open_for_append(_storage_root(application), name, owner, quota)
     except StorageError:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
     uid: str = nox.uuid.uuid4()
@@ -835,7 +896,7 @@ def _upload_chunk(application: Application, v: JsonValue, gen: int) -> HttpRespo
             application.db.execute("COMMIT")
             return _json(409, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "offset uyusmaz"))
         size: int = cur + len(raw)
-        if size > _UPLOAD_STREAM_MAX:
+        if size > _fit_quota(application, _UPLOAD_STREAM_MAX):
             application.db.execute("COMMIT")
             return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
         path: str = rows[0].get_str(2)
@@ -916,7 +977,7 @@ def _upload_commit(application: Application, v: JsonValue, gen: int) -> HttpResp
         open_short.execute()
         return _json(409, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya eksik"))
     try:
-        nyx.storage.finalize_appended(_STORAGE_ROOT, key, name, size, "application/octet-stream")
+        nyx.storage.finalize_appended(_storage_root(application), key, name, size, "application/octet-stream", owner, _byte_quota(application))
     except StorageError:
         open_back: Statement = application.db.prepare("UPDATE ui_uploads SET state = 'open' WHERE id = ? AND owner = ? AND state = 'committing'")
         open_back.bind_str(0, uid)
@@ -989,7 +1050,11 @@ def registry_for(application: Application) -> Registry:
     return _reg_of(application)
 
 def install_core(application: Application) -> None:
-    # Framework cekirdegi: oturum, dosya, katalog. Demo kullanici/route/op yok.
+    # Cekirdek: uygulamanin hesaplari ve depolama koku. Demo kullanici/route yok.
+    if len(application.config.storage_path) == 0:
+        raise StorageError("depolama koku yok")
+    nyx.accounts.ensure_schema(application)
+    _remember_accounts(application)
     _ensure_schema(application.db)
     reg: Registry = _reg_of(application)
     if not nyx.ui_rpc_reg.is_frozen(reg):
@@ -1024,10 +1089,11 @@ def _store_owned(application: Application, owner: str, name: str, raw: str, gen:
     secret: str = application.config.secret_key
     if len(name) == 0 or len(name) > 120 or len(raw) == 0:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
-    if len(raw) > _UPLOAD_STREAM_MAX:
+    limit: int = _fit_quota(application, _UPLOAD_STREAM_MAX)
+    if limit <= 0 or len(raw) > limit:
         return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
     try:
-        key: str = nyx.storage.store_limited(_STORAGE_ROOT, name, raw, _UPLOAD_STREAM_MAX, "application/octet-stream")
+        key: str = nyx.storage.store_limited(_storage_root(application), name, raw, limit, "application/octet-stream", owner)
     except StorageError:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
     stmt: Statement = application.db.prepare("INSERT INTO ui_files (owner, name, stored, size) VALUES (?, ?, ?, ?)")
@@ -1071,7 +1137,7 @@ def _download(application: Application, ctx: Context) -> HttpResponse:
     if rows[0].get_str(0) != owner:
         return _json(403, _envelope_files(secret, owner, 0, "", "", "yetkisiz"))
     try:
-        body: str = nyx.storage.read(_STORAGE_ROOT, rows[0].get_str(2))
+        body: str = nyx.storage.read(_storage_root(application), rows[0].get_str(2))
     except StorageError:
         return _json(404, _envelope_files(secret, owner, 0, "", "", "dosya yok"))
     headers: dict[str, str] = {}
@@ -1080,15 +1146,15 @@ def _download(application: Application, ctx: Context) -> HttpResponse:
     return HttpResponse(200, body, headers)
 
 def _install_core_routes(application: Application) -> None:
-    if not nox.fs.exists(_STORAGE_ROOT):
-        nox.fs.create_dir_all(_STORAGE_ROOT)
-    if not nox.fs.exists(_STAGING_ROOT):
-        nox.fs.create_dir_all(_STAGING_ROOT)
+    root: str = _storage_root(application)
+    if len(root) > 0 and not nox.fs.exists(root):
+        nox.fs.create_dir_all(root)
     _purge_stale(application.db)
     application.router.get("/ui/session", _session_route(application))
     application.router.post("/ui/rpc", _rpc_route(application))
     application.router.get("/ui/rpc/ops", _ops_route(application))
-    application.router.get("/ui/runtime/reload.json", _reload_token)
+    if application.config.env == "development":
+        application.router.get("/ui/runtime/reload.json", _reload_token)
     application.router.post("/ui/upload", _upload_route(application))
     application.router.post("/ui/upload/stream", _upload_stream_route(application))
     application.router.get("/ui/download", _download_route(application))
@@ -1140,7 +1206,10 @@ def _install_routes(application: Application) -> None:
 
 def install(application: Application) -> None:
     # Geri uyum: cekirdek + not defteri demo. Registry uygulama anahtarina ozeldir.
-    _seed(application.db)
+    # Uretim ortami bilinen ada/bor parolalarini yazmaz.
+    _ensure_schema(application.db)
+    if application.config.env != "production":
+        _seed_demo_users(application.db)
     reg: Registry = _reg_of(application)
     if not nyx.ui_rpc_reg.is_frozen(reg):
         _bind_core(reg)

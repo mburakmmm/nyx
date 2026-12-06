@@ -38,7 +38,7 @@ Production checklist for a Nyx app. Reverse proxy hâlâ önerilir; Nox ≥ 1.22
 | `NYX_RATE_LIMIT_STORE` | Prefer `db` when multicore (auto if unset + `NYX_WORKERS>1`) |
 | `NYX_HTTP_TIMEOUT_MS` | İstemci süresi, DNS ve TCP dahil (varsayılan `10000`, `0` kapatır) |
 | `NYX_MAX_BODY_BYTES` / `NYX_MAX_HEADER_BYTES` / `NYX_READ_TIMEOUT_MS` / `NYX_MAX_CONNECTIONS` / `NYX_DRAIN_TIMEOUT_MS` | `0` stdlib varsayılanı (10 MiB, 16 KiB, 30s, 4096, 10s) |
-| `NYX_HTTP2` | `1` varsayılan. `0` HTTP/1.1. Windows’ta HTTP/2 yoktur |
+| `NYX_HTTP2` | `1` varsayılan. `0` HTTP/1.1. Windows’ta da açıktır |
 | `NYX_HTTP_POOL_IDLE` / `NYX_HTTP_POOL_IDLE_MS` | Giden havuz. Varsayılan `32` / `90000`. Idle `0` havuzu kapatır |
 | `NYX_PG_QUERY_TIMEOUT_MS` | Postgres istemci sorgu iptali. `0` kapalı. Boot, migrate’ten önce kurar |
 

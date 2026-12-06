@@ -1,0 +1,59 @@
+# Cokus kiralamayi bitirir. Deneme sayilir. Besinci cokus olu listededir.
+# work_forever bir tur isler ve cikar; HTTP sureci bu donguyu calistirmaz.
+
+import nox.test
+import nox.strings
+import nox.time
+from nox.db import Row
+from nox.sqlite import Connection
+import nyx.db
+import nyx.job
+from nyx.job import JobRegistry
+
+def status_of(db: Connection, job_id: int) -> str:
+    rows: list[Row] = db.query("SELECT status FROM jobs WHERE id = " + str(job_id))
+    return rows[0].get_str(0)
+
+def attempts_of(db: Connection, job_id: int) -> int:
+    rows: list[Row] = db.query("SELECT attempts FROM jobs WHERE id = " + str(job_id))
+    return rows[0].get_int(0)
+
+def once_handler(payload_json: str) -> None:
+    n: int = len(payload_json)
+
+def crash(db: Connection, job_id: int) -> None:
+    db.execute("UPDATE jobs SET updated_at_ms = 1, lease_until_ms = 1 WHERE id = " + str(job_id))
+
+db: Connection = nyx.db.open(":memory:")
+nyx.job.ensure_schema(db)
+back: int = nyx.job.enqueue(db, "Send", "{}", nox.time.now_ms())
+first: str | None = nyx.job.reserve(db)
+nox.test.assert_true(first != None, "ilk kiralama")
+crash(db, back)
+n: int = nyx.job.reclaim_stale(db, 300000)
+nox.test.assert_eq_int(n, 1, "kiralama biter")
+nox.test.assert_eq_str(status_of(db, back), "queued", "is geri gelir")
+nox.test.assert_eq_int(attempts_of(db, back), 1, "cokus denemedir")
+again: str | None = nyx.job.reserve(db)
+nox.test.assert_true(again != None, "yeni worker alir")
+
+dead_id: int = nyx.job.enqueue(db, "Poison", "{}", nox.time.now_ms())
+held: str | None = nyx.job.reserve(db)
+nox.test.assert_true(held != None, "olu aday kiralandi")
+db.execute("UPDATE jobs SET attempts = " + str(nyx.job.max_attempts() - 1) + " WHERE id = " + str(dead_id))
+crash(db, dead_id)
+nyx.job.reclaim_stale(db, 300000)
+nox.test.assert_eq_str(status_of(db, dead_id), "failed", "besinci cokus olu")
+nox.test.assert_eq_int(nyx.job.count_dead(db), 1, "olu sayisi")
+listed: list[str] = nyx.job.list_dead(db, 10)
+nox.test.assert_eq_int(len(listed), 1, "olu listesi")
+nox.test.assert_true(nox.strings.contains(listed[0], "reclaimed: stale running"), "olu nedeni")
+
+registry: JobRegistry = JobRegistry()
+registry.register("Once", once_handler)
+nyx.job.enqueue(db, "Once", "{}", nox.time.now_ms())
+nyx.job.work_forever(db, registry, 1000, 1)
+left: list[Row] = db.query("SELECT COUNT(*) FROM jobs WHERE job_name = 'Once' AND status = 'completed'")
+nox.test.assert_eq_int(left[0].get_int(0), 1, "worker bir tur isler ve cikar")
+db.close()
+print("v284_job_crash_test ok")

@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS posts (
+  id BIGSERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  author_id BIGINT NOT NULL,
+  created_ms BIGINT NOT NULL
+);

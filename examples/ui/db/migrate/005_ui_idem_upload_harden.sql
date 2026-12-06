@@ -1,28 +1,10 @@
--- Idempotency: pending/completed, payload hash, TTL stamp
-DROP TABLE IF EXISTS ui_idem;
-CREATE TABLE ui_idem (
-    owner TEXT NOT NULL,
-    op TEXT NOT NULL,
-    key TEXT NOT NULL,
-    state TEXT NOT NULL,
-    status INTEGER NOT NULL DEFAULT 0,
-    body TEXT NOT NULL DEFAULT '',
-    payload_hash TEXT NOT NULL,
-    created_ms INTEGER NOT NULL,
-    PRIMARY KEY (owner, op, key)
-);
+-- Mevcut satirlari silmez. 004 semasina sutun ekler.
+ALTER TABLE ui_idem ADD COLUMN state TEXT NOT NULL DEFAULT 'completed';
+ALTER TABLE ui_idem ADD COLUMN payload_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE ui_idem ADD COLUMN created_ms INTEGER NOT NULL DEFAULT 0;
 
--- Uploads: UUID id, expected offset (= size), created_ms, storage key
-DROP TABLE IF EXISTS ui_uploads;
-CREATE TABLE ui_uploads (
-    id TEXT PRIMARY KEY,
-    owner TEXT NOT NULL,
-    name TEXT NOT NULL,
-    size INTEGER NOT NULL DEFAULT 0,
-    path TEXT NOT NULL,
-    stored_key TEXT NOT NULL DEFAULT '',
-    created_ms INTEGER NOT NULL
-);
+ALTER TABLE ui_uploads ADD COLUMN stored_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE ui_uploads ADD COLUMN created_ms INTEGER NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS ui_idem_created ON ui_idem (created_ms);
 CREATE INDEX IF NOT EXISTS ui_uploads_created ON ui_uploads (created_ms);

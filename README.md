@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.30.26 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.31.0 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.26"
+      "ref": "v0.31.0"
     }
   ]
 }
@@ -176,6 +176,12 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.31.0 — Nox 2.2.113 (beta)
+- Production gate (Phases 1–7): `nyx.accounts` across SQLite/Postgres/MySQL (`register`, `authenticate`, `reset`, `change_password`, `unlock`, `logout_current`, `logout_all`), `nyx.orm` (`count`, `page`, `soft_delete`), SQL-lexer migration data-loss guard (`refuse_data_loss`), crash-safe job retries (`reclaim_stale` + `retry_dead`/`retry_all_dead`), storage owner+quota+8 MiB cap, public SEO (`nyx.ui_ssr` `document`/`article`/`robots_txt`/`sitemap_xml`), production JSON logging + `X-Request-Id`.
+- Security & UTF-8 hardening: `byte_len`-safe scanning in `mailer`, `cookie`, `storage`, and `ui_ssr` (`escape_js_string` including `U+2028`/`U+2029`).
+- CLI tools: `nyx ui check` (typecheck + wasm leak/size budget), `nyx ui doctor`, `nyx ui build -o`, `nyx ui dev --out/--server/--port`, `nyx db status`, `nyx jobs retry <id|all>`.
+- Aura Social dogfood example (`examples/aura/`, `aura_social.nox`).
 
 ### 0.30.26 — Nox 2.2.113 (not 1.0)
 - Per-application RPC registry, request-local idempotency fence/lease, nested canonical payload hash, upload `committing` recovery, atomic upload quota, unknown catalog kind treated as mutate, split CPU/frame browser bench.

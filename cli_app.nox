@@ -5,10 +5,13 @@
 import nox.fs
 import nox.http
 import nox.os
+import nox.path
 import nox.process
 import nox.strings
+import nox.tempfile
 import nox.time
-from nox.fs import FileMetadata, FsError
+import nox.uuid
+from nox.fs import FileMetadata, FileReader, FsError
 from nox.os import OsError
 from nox.http import HttpResponse
 from nox.process import ProcessError
@@ -18,12 +21,13 @@ import nyx.cli_gen
 import nyx.config
 import nyx.db
 import nyx.job
+import nyx.ui
 from nyx.cli_gen import CliGenError
 from nyx.config import Config
 
 import rune.arguments
 import rune.cli
-from rune.arguments import TYPE_STR
+from rune.arguments import TYPE_STR, TYPE_INT
 from rune.cli import CliApp, CliResult, Command
 
 def read_version() -> str:
@@ -39,7 +43,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.30.26"
+    return "0.31.0"
 
 def templates_root() -> str:
     root: str = ""
@@ -101,6 +105,7 @@ def build_root() -> Command:
     db: Command = Command("db", "Migrations, schema and seeds")
     db.add_subcommand(Command("migrate", "Apply pending migrations"))
     db.add_subcommand(Command("rollback", "Roll back the last migration"))
+    db.add_subcommand(Command("status", "List applied and pending migrations"))
     db.add_subcommand(Command("schema", "Write db/schema.sql"))
     db.add_subcommand(Command("seed", "Run db/seeds.nox"))
     root.add_subcommand(db)
@@ -108,6 +113,9 @@ def build_root() -> Command:
     jobs: Command = Command("jobs", "Background jobs")
     jobs.add_subcommand(Command("work", "Run jobs/worker.nox"))
     jobs.add_subcommand(Command("dead", "List dead jobs"))
+    jobs_retry: Command = Command("retry", "Re-queue dead job(s): <id> or all")
+    jobs_retry.add_argument("target", TYPE_STR, True, "", "job id or 'all'")
+    jobs.add_subcommand(jobs_retry)
     root.add_subcommand(jobs)
 
     root.add_subcommand(Command("console", "Run db/console.nox"))
@@ -115,14 +123,27 @@ def build_root() -> Command:
     server.add_alias("s")
     root.add_subcommand(server)
 
-    ui_tools: Command = Command("ui", "UI wasm build and watch")
+    ui_tools: Command = Command("ui", "UI wasm build, watch, check and doctor")
     ui_build: Command = Command("build", "Build a UI .nox page to .wasm")
     ui_build.add_argument("page", TYPE_STR, True, "", "path to page.nox")
+    ui_build.add_option("out", "o", TYPE_STR, False, False, "", "output .wasm path")
     ui_tools.add_subcommand(ui_build)
+
     ui_dev: Command = Command("dev", "Watch a UI page and rebuild on change")
     ui_dev.add_argument("page", TYPE_STR, True, "", "path to page.nox")
-    ui_dev.add_argument("mode", TYPE_STR, False, "", "optional: serve — start examples/ui/server.nox + reload.json")
+    ui_dev.add_argument("mode", TYPE_STR, False, "", "optional: serve — start dev server + reload.json")
+    ui_dev.add_option("out", "o", TYPE_STR, False, False, "", "output .wasm path")
+    ui_dev.add_option("server", "s", TYPE_STR, False, False, "", "server .nox entry to spawn")
+    ui_dev.add_option("port", "p", TYPE_INT, False, False, "8766", "dev server port")
     ui_tools.add_subcommand(ui_dev)
+
+    ui_check: Command = Command("check", "Typecheck, build wasm, scan for server leaks and check size")
+    ui_check.add_argument("page", TYPE_STR, True, "", "path to page.nox")
+    ui_check.add_option("out", "o", TYPE_STR, False, False, "", "keep built .wasm at path")
+    ui_check.add_option("max-kb", "", TYPE_INT, False, False, "0", "fail if wasm exceeds KiB budget")
+    ui_tools.add_subcommand(ui_check)
+
+    ui_tools.add_subcommand(Command("doctor", "Verify noxc, zig, UI runtime assets and wire protocol"))
     root.add_subcommand(ui_tools)
 
     root.add_subcommand(Command("version", "Print version"))
@@ -139,19 +160,30 @@ def run_noxc(script: str) -> int:
         print(out.stderr)
     return out.status
 
-def _wasm_out(page: str) -> str:
+def _sh_quote(value: str) -> str:
+    return "'" + nox.strings.replace(value, "'", "'\\''") + "'"
+
+def _wasm_out(page: str, out_override: str) -> str:
+    if len(out_override) > 0:
+        return out_override
     if nox.strings.ends_with(page, ".nox"):
         n: int = len(page)
         return page[0:n - 4] + ".wasm"
     return page + ".wasm"
 
-def cmd_ui_build(page: str) -> int:
+def _ensure_parent_dir(path: str) -> None:
+    parent: str = nox.path.dirname(path)
+    if len(parent) > 0 and parent != "." and not nox.fs.exists(parent):
+        nox.fs.create_dir_all(parent)
+
+def cmd_ui_build(page: str, out_override: str) -> int:
     if not nox.fs.is_file(page):
         print("missing " + page)
         return 1
-    out_path: str = _wasm_out(page)
+    out_path: str = _wasm_out(page, out_override)
+    _ensure_parent_dir(out_path)
     # noxc build çıktısında NUL olursa process.Command ProcessError verir; sh üzerinden koş.
-    script: str = "noxc build --target wasm32-freestanding --asyncify " + page + " -o " + out_path
+    script: str = "noxc build --target wasm32-freestanding --asyncify " + _sh_quote(page) + " -o " + _sh_quote(out_path)
     try:
         out: nox.process.Output = nox.process.Command("sh").arg("-c").arg(script).run()
         if len(out.stdout) > 0:
@@ -159,11 +191,182 @@ def cmd_ui_build(page: str) -> int:
         if len(out.stderr) > 0:
             print(out.stderr)
         if out.status == 0:
-            print("wrote " + out_path)
+            size: int = 0
+            if nox.fs.is_file(out_path):
+                size = nox.fs.metadata(out_path).size
+            kib: int = (size + 1023) // 1024
+            print("wrote " + out_path + " (" + str(size) + " B / " + str(kib) + " KiB)")
         return out.status
     except ProcessError as e:
         print(e.message)
         return 1
+
+def _wasm_scan_banned(wasm_path: str) -> list[str]:
+    banned: list[str] = [
+        "nyx.db",
+        "nyx.auth",
+        "nyx.password",
+        "nyx.accounts",
+        "nyx-ui-notes-secret",
+        "ada-pass-9",
+        "BEGIN PRIVATE KEY"
+    ]
+    found: list[str] = []
+    reader: FileReader = nox.fs.open_read(wasm_path)
+    tail: str = ""
+    try:
+        while True:
+            chunk: str = reader.read_chunk(65536)
+            if nox.strings.byte_len(chunk) == 0:
+                break
+            window: str = tail + chunk
+            i: int = 0
+            while i < len(banned):
+                pat: str = banned[i]
+                if nox.strings.contains(window, pat):
+                    already: bool = False
+                    j: int = 0
+                    while j < len(found):
+                        if found[j] == pat:
+                            already = True
+                        j = j + 1
+                    if not already:
+                        found.append(pat)
+                i = i + 1
+            wlen: int = nox.strings.byte_len(window)
+            if wlen > 128:
+                # ASCII overlap: son 128 bayti koru
+                keep: str = ""
+                k: int = wlen - 128
+                while k < wlen:
+                    keep = keep + nox.strings.char_from_byte(nox.strings.byte_at(window, k))
+                    k = k + 1
+                tail = keep
+            else:
+                tail = window
+    finally:
+        reader.close()
+    return found
+
+def cmd_ui_check(page: str, out_override: str, max_kb: int) -> int:
+    if not nox.fs.is_file(page):
+        print("missing " + page)
+        return 1
+    try:
+        chk: nox.process.Output = nox.process.Command("noxc").arg("check").arg(page).run()
+        if chk.status != 0:
+            if len(chk.stdout) > 0:
+                print(chk.stdout)
+            if len(chk.stderr) > 0:
+                print(chk.stderr)
+            print("FAIL: typecheck failed for " + page)
+            return chk.status
+    except ProcessError as e:
+        print("FAIL: noxc check error: " + e.message)
+        return 1
+    temp_out: bool = len(out_override) == 0
+    out_path: str = out_override
+    if temp_out:
+        out_path = nox.path.join(nox.tempfile.gettempdir(), "nyx_ui_check_" + nox.uuid.uuid4() + ".wasm")
+    status: int = cmd_ui_build(page, out_path)
+    if status != 0:
+        return status
+    exit_code: int = 0
+    try:
+        size: int = nox.fs.metadata(out_path).size
+        kib: int = (size + 1023) // 1024
+        leaks: list[str] = _wasm_scan_banned(out_path)
+        if len(leaks) > 0:
+            i: int = 0
+            while i < len(leaks):
+                print("FAIL: banned server/secret marker in wasm: " + leaks[i])
+                i = i + 1
+            exit_code = 1
+        if max_kb > 0 and size > max_kb * 1024:
+            print("FAIL: wasm size " + str(kib) + " KiB exceeds --max-kb=" + str(max_kb))
+            exit_code = 1
+        if exit_code == 0:
+            print("ui check ok: " + page + " (" + str(size) + " B / " + str(kib) + " KiB, 0 leaks)")
+    finally:
+        if temp_out and nox.fs.exists(out_path):
+            nox.fs.remove_file(out_path)
+    return exit_code
+
+def _resolve_ui_asset(rel: str) -> str:
+    if nox.fs.is_file(rel):
+        return rel
+    alt: str = nox.path.join(_nyx_root(), rel)
+    if nox.fs.is_file(alt):
+        return alt
+    return ""
+
+def cmd_ui_doctor() -> int:
+    ok: bool = True
+    try:
+        noxc_out: nox.process.Output = nox.process.Command("noxc").arg("--version").run()
+        if noxc_out.status == 0:
+            noxc_ver: str = nox.strings.trim(noxc_out.stdout)
+            if len(noxc_ver) == 0:
+                noxc_ver = nox.strings.trim(noxc_out.stderr)
+            print("ok   noxc: " + noxc_ver)
+        else:
+            print("FAIL noxc: exit " + str(noxc_out.status))
+            ok = False
+    except ProcessError as e:
+        print("FAIL noxc: " + e.message)
+        ok = False
+
+    try:
+        zig_out: nox.process.Output = nox.process.Command("zig").arg("version").run()
+        if zig_out.status == 0:
+            zig_ver: str = nox.strings.trim(zig_out.stdout)
+            if len(zig_ver) == 0:
+                zig_ver = nox.strings.trim(zig_out.stderr)
+            print("ok   zig: " + zig_ver)
+        else:
+            print("FAIL zig: exit " + str(zig_out.status) + " (required for wasm32-freestanding)")
+            ok = False
+    except ProcessError:
+        print("FAIL zig: not found on PATH (required for wasm32-freestanding)")
+        ok = False
+
+    assets: list[str] = [
+        "ui/runtime/session.js",
+        "ui/runtime/mount.js",
+        "ui/runtime/protocol.js",
+        "ui/runtime/reconciler.js",
+        "ui/runtime/host.js",
+        "ui/runtime/ui-worker.js",
+        "ui/runtime/cancel.js",
+        "ui/styles/base.css"
+    ]
+    missing: int = 0
+    i: int = 0
+    while i < len(assets):
+        found: str = _resolve_ui_asset(assets[i])
+        if len(found) == 0:
+            print("FAIL asset missing: " + assets[i])
+            missing = missing + 1
+            ok = False
+        i = i + 1
+    if missing == 0:
+        print("ok   ui assets: " + str(len(assets)) + "/" + str(len(assets)))
+
+    wire: str = nyx.ui.wire_version()
+    proto_path: str = _resolve_ui_asset("ui/runtime/protocol.js")
+    if len(proto_path) > 0:
+        proto_src: str = nox.fs.read_to_string(proto_path)
+        if nox.strings.contains(proto_src, "\"" + wire + "\""):
+            print("ok   wire protocol: " + wire)
+        else:
+            print("FAIL wire protocol mismatch: expected \"" + wire + "\" in " + proto_path)
+            ok = False
+
+    if ok:
+        print("ui doctor ok")
+        return 0
+    print("ui doctor failed")
+    return 1
 
 def _nyx_root() -> str:
     root: str = ""
@@ -214,6 +417,28 @@ def _collect_nox_imports(path: str, seen: list[str], out: list[str]) -> None:
                 _collect_nox_imports(flat, seen, out)
             elif nox.fs.is_file(file_path):
                 _collect_nox_imports(file_path, seen, out)
+        else:
+            local_mod: str = ""
+            if nox.strings.starts_with(line, "import ") and not nox.strings.starts_with(line, "import nox."):
+                local_mod = nox.strings.trim(line[7:len(line)])
+                sp: int = nox.strings.index_of(local_mod, " ")
+                if sp > 0:
+                    local_mod = local_mod[0:sp]
+            elif nox.strings.starts_with(line, "from ") and not nox.strings.starts_with(line, "from nox."):
+                lrest: str = line[5:len(line)]
+                lcut: int = nox.strings.index_of(lrest, " ")
+                if lcut > 0:
+                    local_mod = nox.strings.trim(lrest[0:lcut])
+            if len(local_mod) > 0:
+                base_dir: str = nox.path.dirname(path)
+                rel_file: str = nox.strings.replace(local_mod, ".", "/") + ".nox"
+                cand: str = rel_file
+                if len(base_dir) > 0 and base_dir != ".":
+                    cand = nox.path.join(base_dir, rel_file)
+                if nox.fs.is_file(cand):
+                    _collect_nox_imports(cand, seen, out)
+                elif nox.fs.is_file(rel_file):
+                    _collect_nox_imports(rel_file, seen, out)
         li = li + 1
 
 def _watch_stamp(page: str) -> int:
@@ -238,34 +463,49 @@ def _bump_reload_token() -> None:
     stamp: int = nox.time.now_ms()
     nox.fs.write_string("ui/runtime/reload.json", "{\"t\":" + str(stamp) + "}")
 
-def _spawn_ui_dev_server() -> int:
+def _spawn_ui_dev_server(server_entry: str, port: int) -> int:
     # Platform bagimsiz: async fiberde noxc run (sh/bash yok).
     log_path: str = "ui/runtime/dev-server.log"
     if not nox.fs.exists("ui/runtime"):
         nox.fs.create_dir_all("ui/runtime")
-    spawn _ui_dev_server_fiber(log_path)
-    _wait_ui_dev_ready()
-    print("serve http://127.0.0.1:8766/ (log " + log_path + "; canli log surec bitince yazilir)")
+    spawn _ui_dev_server_fiber(server_entry, port, log_path)
+    _wait_ui_dev_ready(port)
+    print("serve http://127.0.0.1:" + str(port) + "/ entry=" + server_entry + " (log " + log_path + ")")
     return 0
 
-def _wait_ui_dev_ready() -> None:
+def _wait_ui_dev_ready(port: int) -> None:
     i: int = 0
     headers: dict[str, str] = {}
+    base: str = "http://127.0.0.1:" + str(port)
     while i < 25:
         try:
-            resp: HttpResponse = nox.http.request("GET", "http://127.0.0.1:8766/ui/rpc/ops", "", headers, 400)
+            resp: HttpResponse = nox.http.request("GET", base + "/health", "", headers, 400)
             if resp.status == 200:
                 print("serve ready")
                 return
         except:
             skip: int = 0
+        try:
+            resp2: HttpResponse = nox.http.request("GET", base + "/ui/rpc/ops", "", headers, 400)
+            if resp2.status == 200:
+                print("serve ready")
+                return
+        except:
+            skip2: int = 0
         nox.time.sleep_ms(200)
         i = i + 1
     print("serve henuz yanit vermedi")
 
-async def _ui_dev_server_fiber(log_path: str) -> None:
+async def _ui_dev_server_fiber(server_entry: str, port: int, log_path: str) -> None:
     try:
-        out: nox.process.Output = nox.process.Command("noxc").arg("run").arg("examples/ui/server.nox").run()
+        out: nox.process.Output = (
+            nox.process.Command("noxc")
+            .env("NYX_PORT", str(port))
+            .env("NYX_ENV", "development")
+            .arg("run")
+            .arg(server_entry)
+            .run()
+        )
         body: str = out.stdout
         if len(out.stderr) > 0:
             body = body + "\n" + out.stderr
@@ -273,20 +513,32 @@ async def _ui_dev_server_fiber(log_path: str) -> None:
     except ProcessError as e:
         nox.fs.write_string(log_path, e.message)
 
-def cmd_ui_dev(page: str, mode: str) -> int:
+def cmd_ui_dev(page: str, mode: str, out_override: str, server_path: str, port: int) -> int:
     if not nox.fs.is_file(page):
         print("missing " + page)
         return 1
-    serve: bool = mode == "serve" or mode == "--serve"
+    serve: bool = mode == "serve" or mode == "--serve" or len(server_path) > 0
     if serve:
-        if not nox.fs.is_file("examples/ui/server.nox"):
-            print("missing examples/ui/server.nox (serve mode)")
+        entry: str = server_path
+        if len(entry) == 0:
+            if nox.fs.is_file("examples/ui/server.nox"):
+                entry = "examples/ui/server.nox"
+            elif nox.fs.is_file("main.nox"):
+                entry = "main.nox"
+            else:
+                print("missing server entry (pass --server <file.nox>)")
+                return 1
+        if not nox.fs.is_file(entry):
+            print("missing " + entry + " (serve mode)")
             return 1
+        use_port: int = port
+        if use_port <= 0:
+            use_port = 8766
         _bump_reload_token()
-        _spawn_ui_dev_server()
+        _spawn_ui_dev_server(entry, use_port)
     print("watching " + page + " + imports (Ctrl+C to stop)")
     last: int = _watch_stamp(page)
-    status: int = cmd_ui_build(page)
+    status: int = cmd_ui_build(page, out_override)
     if status == 0:
         _bump_reload_token()
     while True:
@@ -295,7 +547,7 @@ def cmd_ui_dev(page: str, mode: str) -> int:
         if now != last:
             last = now
             print("rebuild " + page)
-            status = cmd_ui_build(page)
+            status = cmd_ui_build(page, out_override)
             if status == 0:
                 _bump_reload_token()
                 print("reload token bumped")
@@ -313,6 +565,21 @@ def cmd_db(name: str) -> int:
         version: str = nyx.db.rollback_url(cfg.db_path, cfg.migrate_path)
         print("rolled_back=" + version)
         return 0
+    if name == "status":
+        rows: list[str] = nyx.db.status_url(cfg.db_path, cfg.migrate_path)
+        applied: int = 0
+        pending: int = 0
+        i: int = 0
+        while i < len(rows):
+            line: str = rows[i]
+            print(line)
+            if nox.strings.starts_with(line, "applied"):
+                applied = applied + 1
+            else:
+                pending = pending + 1
+            i = i + 1
+        print("applied=" + str(applied) + " pending=" + str(pending))
+        return 0
     if name == "schema":
         nox.fs.create_dir_all("db")
         db: Connection = nyx.db.open(cfg.db_path)
@@ -322,8 +589,32 @@ def cmd_db(name: str) -> int:
         return 0
     if name == "seed":
         return run_noxc("db/seeds.nox")
-    print("usage: nyx db migrate|rollback|schema|seed")
+    print("usage: nyx db migrate|rollback|status|schema|seed")
     return 1
+
+def cmd_jobs_retry(target: str) -> int:
+    cfg: Config = nyx.config.load()
+    db: Connection = nyx.db.open(cfg.jobs_db_path)
+    nyx.job.ensure_schema(db)
+    try:
+        if target == "all":
+            n: int = nyx.job.retry_all_dead(db)
+            print("retried=" + str(n))
+            return 0
+        job_id: int = 0
+        try:
+            job_id = int(nox.strings.trim(target))
+        except ValueError:
+            print("invalid job id: " + target + " (use positive integer or 'all')")
+            return 1
+        if job_id <= 0:
+            print("invalid job id: " + target + " (use positive integer or 'all')")
+            return 1
+        n_one: int = nyx.job.retry_dead(db, job_id)
+        print("retried=" + str(n_one))
+        return 0
+    finally:
+        db.close()
 
 def cmd_jobs(name: str) -> int:
     if name == "work":
@@ -340,7 +631,7 @@ def cmd_jobs(name: str) -> int:
             i = i + 1
         db.close()
         return 0
-    print("usage: nyx jobs work|dead")
+    print("usage: nyx jobs work|dead|retry")
     return 1
 
 def cmd_console() -> int:
@@ -387,11 +678,27 @@ def dispatch(res: CliResult) -> int:
             nyx.cli_gen.generate_ui(".", res.context.get_str("name"), templates_root())
             return 0
         if name == "build":
-            return cmd_ui_build(res.context.get_str("page"))
+            return cmd_ui_build(res.context.get_str("page"), res.context.get_str("out"))
         if name == "dev":
-            return cmd_ui_dev(res.context.get_str("page"), res.context.get_str("mode"))
-        if name == "migrate" or name == "rollback" or name == "schema" or name == "seed":
+            return cmd_ui_dev(
+                res.context.get_str("page"),
+                res.context.get_str("mode"),
+                res.context.get_str("out"),
+                res.context.get_str("server"),
+                res.context.get_int("port", 8766)
+            )
+        if name == "check":
+            return cmd_ui_check(
+                res.context.get_str("page"),
+                res.context.get_str("out"),
+                res.context.get_int("max-kb", 0)
+            )
+        if name == "doctor":
+            return cmd_ui_doctor()
+        if name == "migrate" or name == "rollback" or name == "status" or name == "schema" or name == "seed":
             return cmd_db(name)
+        if name == "retry":
+            return cmd_jobs_retry(res.context.get_str("target"))
         if name == "work" or name == "dead":
             return cmd_jobs(name)
         if name == "console":
@@ -405,10 +712,13 @@ def dispatch(res: CliResult) -> int:
             print("usage: nyx generate model|controller|scaffold|migration|auth|mailer|job|channel|ui")
             return 1
         if name == "db":
-            print("usage: nyx db migrate|rollback|schema|seed")
+            print("usage: nyx db migrate|rollback|status|schema|seed")
             return 1
         if name == "jobs":
-            print("usage: nyx jobs work|dead")
+            print("usage: nyx jobs work|dead|retry")
+            return 1
+        if name == "ui":
+            print("usage: nyx ui build|dev|check|doctor")
             return 1
         print("unknown command: " + name)
         return 1

@@ -139,5 +139,8 @@ eh: str = nyx.ctrl.errors_html(errs)
 nox.test.assert_true(nox.strings.contains(eh, "<li>title bos</li>"), "errors_html")
 r422: HttpResponse = nyx.ctrl.unprocessable_html(errs)
 nox.test.assert_eq_int(r422.status, 422, "unprocessable_html")
+nox.test.assert_true(nox.strings.contains(r422.body, "noindex, nofollow"), "hata sayfasi kapali")
+nox.test.assert_true(nox.strings.contains(r422.body, "title bos"), "hata metni")
+nox.test.assert_true(nox.strings.contains(r422.headers["X-Robots-Tag"], "noindex"), "hata basligi")
 
 print("view_ctrl_test ok")

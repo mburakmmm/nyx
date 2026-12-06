@@ -176,6 +176,33 @@ def where_int(db: Connection, table: str, col: str, value: int) -> list[Record]:
     stmt.bind_int(0, value)
     return _rows_to_records(stmt.query())
 
+def count_rows(db: Connection, table: str) -> int:
+    _check_ident(table)
+    rows: list[Row] = db.query("SELECT COUNT(*) FROM " + _quote_ident(table))
+    if len(rows) == 0:
+        return 0
+    return rows[0].get_int(0)
+
+def page(db: Connection, table: str, order_col: str, desc: bool, limit: int, offset: int) -> list[Record]:
+    _check_ident(table)
+    _check_ident(order_col)
+    if limit <= 0:
+        raise ModelError("limit pozitif olmali")
+    if offset < 0:
+        raise ModelError("offset negatif olamaz")
+    direction: str = "ASC"
+    if desc:
+        direction = "DESC"
+    sql: str = (
+        "SELECT * FROM " + _quote_ident(table) +
+        " ORDER BY " + _quote_ident(order_col) + " " + direction +
+        " LIMIT ? OFFSET ?"
+    )
+    stmt: Statement = db.prepare(sql)
+    stmt.bind_int(0, limit)
+    stmt.bind_int(1, offset)
+    return _rows_to_records(stmt.query())
+
 def destroy(db: Connection, table: str, id: int) -> None:
     _check_ident(table)
     sql: str = "DELETE FROM " + _quote_ident(table) + " WHERE \"id\" = ?"

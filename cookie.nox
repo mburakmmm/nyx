@@ -20,7 +20,7 @@ def _validate_token(kind: str, s: str) -> None:
     if len(s) == 0:
         raise CookieError(kind + " bos olamaz")
     i: int = 0
-    n: int = len(s)
+    n: int = nox.strings.byte_len(s)
     while i < n:
         b: int = nox.strings.byte_at(s, i)
         if _is_forbidden_byte(b):

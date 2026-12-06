@@ -1,0 +1,81 @@
+import nox.fs
+import nox.test
+import nox.uuid
+import nyx.db
+import nyx.testing
+from nox.db import Row
+from nox.sqlite import Connection
+from nyx.db import DbError
+
+root: str = nyx.testing.scratch("nyx_migrate_nodrop_" + nox.uuid.uuid4())
+if not nox.fs.exists(root):
+    nox.fs.create_dir_all(root)
+
+bad_dir: str = root + "/bad"
+bad_ws_dir: str = root + "/bad_ws"
+bad_cmt_dir: str = root + "/bad_cmt"
+bad_trunc_dir: str = root + "/bad_trunc"
+ok_dir: str = root + "/ok"
+nox.fs.create_dir_all(bad_dir)
+nox.fs.create_dir_all(bad_ws_dir)
+nox.fs.create_dir_all(bad_cmt_dir)
+nox.fs.create_dir_all(bad_trunc_dir)
+nox.fs.create_dir_all(ok_dir)
+nox.fs.write_string(bad_dir + "/001_drop.sql", "DROP TABLE IF EXISTS kept;")
+nox.fs.write_string(bad_ws_dir + "/001_drop_ws.sql", "DROP   \n\t TABLE kept;")
+nox.fs.write_string(bad_cmt_dir + "/001_drop_cmt.sql", "DROP /* gizli */ TABLE kept;")
+nox.fs.write_string(bad_trunc_dir + "/001_trunc.sql", "TRUNCATE TABLE kept;")
+nox.fs.write_string(
+    ok_dir + "/001_add.sql",
+    "-- yorumda drop table ve truncate gecse de izin verilir\n" +
+    "/* blok yorumda DROP TABLE */\n" +
+    "ALTER TABLE kept ADD COLUMN note TEXT NOT NULL DEFAULT 'truncate';"
+)
+
+db: Connection = nyx.db.open(root + "/app.sqlite")
+db.execute("CREATE TABLE kept (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+db.execute("INSERT INTO kept (name) VALUES ('ada')")
+
+failed: int = 0
+try:
+    nyx.db.migrate(db, bad_dir)
+    failed = 0
+except DbError:
+    failed = 1
+nox.test.assert_eq_int(failed, 1, "drop reddedilir")
+
+failed_ws: int = 0
+try:
+    nyx.db.migrate(db, bad_ws_dir)
+    failed_ws = 0
+except DbError:
+    failed_ws = 1
+nox.test.assert_eq_int(failed_ws, 1, "coklu bosluklu drop reddedilir")
+
+failed_cmt: int = 0
+try:
+    nyx.db.migrate(db, bad_cmt_dir)
+    failed_cmt = 0
+except DbError:
+    failed_cmt = 1
+nox.test.assert_eq_int(failed_cmt, 1, "yorumlu drop reddedilir")
+
+failed_trunc: int = 0
+try:
+    nyx.db.migrate(db, bad_trunc_dir)
+    failed_trunc = 0
+except DbError:
+    failed_trunc = 1
+nox.test.assert_eq_int(failed_trunc, 1, "truncate reddedilir")
+
+left: list[Row] = db.query("SELECT name FROM kept")
+nox.test.assert_eq_int(len(left), 1, "satir durur")
+nox.test.assert_eq_str(left[0].get_str(0), "ada", "ad durur")
+
+n: int = nyx.db.migrate(db, ok_dir)
+nox.test.assert_eq_int(n, 1, "yorum ve string sabiti iceren alter uygulanir")
+still: list[Row] = db.query("SELECT name, note FROM kept")
+nox.test.assert_eq_str(still[0].get_str(0), "ada", "alter sonrasi ad")
+nox.test.assert_eq_str(still[0].get_str(1), "truncate", "yeni sutun varsayilan degeri")
+db.close()
+print("v282_migrate_nodrop ok")

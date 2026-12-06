@@ -193,24 +193,37 @@ def shutdown(application: Application) -> None:
     except:
         nox.log.error("nyx.app.shutdown: db close failed")
 
+def _probe_body(status: str, dialect: str) -> str:
+    return "{\"status\":" + nox.json.dump_string(status) + ",\"dialect\":" + nox.json.dump_string(dialect) + "}"
+
+def _probe_dialect(application: Application) -> None:
+    if application.dialect == "postgres":
+        application._pg[0].query("SELECT 1")
+        return
+    if application.dialect == "mysql":
+        application._my[0].query("SELECT 1")
+        return
+    application.db.query("SELECT 1")
+
 def mount_health(application: Application) -> None:
     def health(ctx: Context) -> HttpResponse:
-        return nyx.ctrl.json(200, "{\"status\":\"ok\"}")
+        try:
+            _probe_dialect(application)
+            return nyx.ctrl.json(200, _probe_body("ok", application.dialect))
+        except DbError:
+            return nyx.ctrl.json(503, _probe_body("down", application.dialect))
+        except:
+            return nyx.ctrl.json(503, _probe_body("down", application.dialect))
 
     def ready(ctx: Context) -> HttpResponse:
         try:
-            if application.dialect == "postgres":
-                application._pg[0].query("SELECT 1")
-            elif application.dialect == "mysql":
-                application._my[0].query("SELECT 1")
-            else:
-                application.db.query("SELECT 1")
+            _probe_dialect(application)
             application.jobs_db.query("SELECT 1")
-            return nyx.ctrl.json(200, "{\"status\":\"ready\"}")
+            return nyx.ctrl.json(200, _probe_body("ready", application.dialect))
         except DbError:
-            return nyx.ctrl.json(503, "{\"status\":\"not_ready\"}")
+            return nyx.ctrl.json(503, _probe_body("not_ready", application.dialect))
         except:
-            return nyx.ctrl.json(503, "{\"status\":\"not_ready\"}")
+            return nyx.ctrl.json(503, _probe_body("not_ready", application.dialect))
 
     def metrics_handler(ctx: Context) -> HttpResponse:
         if not application.config.metrics_enabled:
@@ -233,6 +246,10 @@ def boot(cfg: Config, setup: (Application) -> None) -> Application:
         raise AppError("production secret_key must be at least 32 characters")
     if cfg.is_production() and _is_placeholder_secret(cfg.secret_key):
         raise AppError("production secret_key looks like a placeholder; set NYX_SECRET_KEY")
+    if cfg.is_production():
+        cfg.log_json = True
+        cfg.log_requests = True
+        cfg.request_id = True
     nyx.server.apply(cfg)
     dialect: str = nyx.db.dialect_of_url(cfg.db_path)
     if dialect == "":
@@ -335,7 +352,7 @@ def _install_framework_middleware(application: Application) -> None:
     if cfg.metrics_enabled:
         router.use_after(_metrics_after())
     if cfg.log_requests:
-        router.use_after(_log_after(cfg))
+        router.use_after(_log_after(cfg, application.dialect))
 
 def _header_get(headers: dict[str, str], name: str) -> str | None:
     return nyx.params.header(headers, name)
@@ -780,7 +797,7 @@ def _metrics_after() -> (Context, HttpResponse) -> HttpResponse:
         return resp
     return handler
 
-def _log_after(cfg: Config) -> (Context, HttpResponse) -> HttpResponse:
+def _log_after(cfg: Config, dialect: str) -> (Context, HttpResponse) -> HttpResponse:
     def handler(ctx: Context, resp: HttpResponse) -> HttpResponse:
         elapsed: int = nox.time.now_ms() - nyx.runtime.started_ms()
         if cfg.log_json:
@@ -790,6 +807,7 @@ def _log_after(cfg: Config) -> (Context, HttpResponse) -> HttpResponse:
             line = line + "\"path\":" + nox.json.dump_string(ctx.request.target) + ","
             line = line + "\"status\":" + str(resp.status) + ","
             line = line + "\"ms\":" + str(elapsed) + ","
+            line = line + "\"dialect\":" + nox.json.dump_string(dialect) + ","
             line = line + "\"user_id\":" + nox.json.dump_string(nyx.runtime.current_user_id())
             line = line + "}"
             nox.log.info(line)
@@ -906,6 +924,8 @@ def dispatch(application: Application, req: HttpRequest) -> HttpResponse:
             if resp.status >= 500:
                 nyx.metrics.inc_5xx()
     finally:
+        if len(rid) > 0:
+            resp = nyx.response.with_header(resp, "X-Request-Id", rid)
         if pooled:
             _release_db(application)
             nyx.db_pool.disarm()

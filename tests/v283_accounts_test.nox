@@ -1,0 +1,149 @@
+# Tek kimlik kapisi. SQLite her zaman. Postgres ve MySQL DATABASE_URL varsa ayni tur.
+import nox.os
+import nox.test
+import nox.uuid
+from nox.db import Row
+from nox.os import OsError
+from nox.http import HttpResponse
+from nox.router import Context
+import nyx.accounts
+import nyx.app
+import nyx.auth_engine
+import nyx.config
+import nyx.ctrl
+import nyx.db
+import nyx.runtime
+import nyx.session_store
+import nyx.testing
+import nyx.ui_rpc
+from nyx.app import Application
+from nyx.auth_engine import AuthEngineError
+from nyx.config import Config
+
+def setup(application: Application) -> None:
+    def home(ctx: Context) -> HttpResponse:
+        return nyx.ctrl.text(200, "ok")
+    application.router.get("/", home)
+
+def database_url() -> str:
+    try:
+        return nox.os.getenv("DATABASE_URL")
+    except OsError:
+        return ""
+
+def stamp() -> str:
+    raw: str = nox.uuid.uuid4()
+    out: str = ""
+    i: int = 0
+    while i < len(raw) and len(out) < 12:
+        ch: str = raw[i]
+        if ch != "-":
+            out = out + ch
+        i = i + 1
+    return out
+
+def exercise(application: Application, email: str) -> None:
+    nyx.accounts.ensure_schema(application)
+    uid: int = nyx.accounts.register(application, "  " + email + " ", "password1")
+    uid2: int = nyx.accounts.authenticate(application, email, "password1")
+    nox.test.assert_eq_int(uid2, uid, "kayit ve giris")
+    nyx.accounts.open_session(uid)
+    nox.test.assert_true(nyx.runtime.signed_in(), "oturum acik")
+    if application.config.session_store == "db" and application.dialect == "sqlite":
+        nyx.session_store.create_sid(application.db, nyx.auth_engine.session_data_for_user(uid), 3600, uid)
+        nyx.session_store.create_sid(application.db, nyx.auth_engine.session_data_for_user(uid), 3600, uid)
+    nyx.accounts.logout(application)
+    nox.test.assert_true(not nyx.runtime.signed_in(), "cikis")
+    if application.config.session_store == "db" and application.dialect == "sqlite":
+        left: list[Row] = application.db.query("SELECT COUNT(*) FROM nyx_sessions WHERE user_id = " + str(uid))
+        nox.test.assert_eq_int(left[0].get_int(0), 0, "oturum satirlari silindi")
+    miss: int = 0
+    while miss < 5:
+        try:
+            nyx.accounts.authenticate(application, email, "wrong-pass")
+        except AuthEngineError:
+            miss = miss + 1
+    nox.test.assert_eq_int(miss, 5, "bes yanlis")
+    locked: str = ""
+    try:
+        nyx.accounts.authenticate(application, email, "password1")
+    except AuthEngineError as e:
+        locked = e.message
+    nox.test.assert_eq_str(locked, "invalid credentials", "kilit ayni mesaj")
+    tok: str = nyx.accounts.request_password_reset(application, email)
+    nox.test.assert_true(len(tok) > 0, "sifirlama jetonu")
+    uid3: int = nyx.accounts.reset_password(application, tok, "password2")
+    nox.test.assert_eq_int(uid3, uid, "sifirlama")
+    uid4: int = nyx.accounts.authenticate(application, email, "password2")
+    nox.test.assert_eq_int(uid4, uid, "yeni parola")
+
+def forget(application: Application, email: str) -> None:
+    if application.dialect == "postgres":
+        nyx.app.pg(application).execute("DELETE FROM users WHERE email = '" + email + "'")
+        return
+    if application.dialect == "mysql":
+        nyx.app.mysql(application).execute("DELETE FROM users WHERE email = '" + email + "'")
+        return
+    application.db.execute("DELETE FROM users WHERE email = '" + email + "'")
+
+cfg: Config = nyx.config.defaults("test")
+cfg.secret_key = "nyx-test-secret-change-me-32bytes!"
+cfg.db_path = ":memory:"
+cfg.migrate_path = ""
+cfg.auto_migrate = False
+cfg.csrf_enabled = False
+cfg.session_enabled = True
+cfg.session_store = "db"
+cfg.log_requests = False
+cfg.rate_limit_enabled = False
+cfg.metrics_enabled = False
+cfg.jobs_db_path = ":memory:"
+application: Application = nyx.app.boot(cfg, setup)
+mail: str = "faz3-" + stamp() + "@example.com"
+exercise(application, mail)
+forget(application, mail)
+nyx.app.shutdown(application)
+
+def prod_setup(application: Application) -> None:
+    nyx.ui_rpc.install(application)
+
+prod: Config = nyx.config.defaults("production")
+prod.secret_key = "k7Qm3pL9vR2xN8wT4yH6cF1bD5sA0uZe"
+prod.db_path = ":memory:"
+prod.migrate_path = "examples/ui/db/migrate"
+prod.auto_migrate = True
+prod.jobs_db_path = ":memory:"
+prod.csrf_enabled = False
+prod.session_enabled = True
+prod.log_requests = False
+prod.rate_limit_enabled = False
+prod.metrics_enabled = False
+prod.log_json = False
+prod.storage_path = nyx.testing.scratch("nyx_ui_prod_store")
+prod_app: Application = nyx.app.boot(prod, prod_setup)
+demo: list[Row] = prod_app.db.query("SELECT COUNT(*) FROM ui_users WHERE name = 'ada' OR name = 'bor'")
+nox.test.assert_eq_int(demo[0].get_int(0), 0, "uretimde demo kullanici yok")
+nyx.app.shutdown(prod_app)
+
+url: str = database_url()
+dialect: str = nyx.db.dialect_of_url(url)
+if dialect == "postgres" or dialect == "mysql":
+    live_cfg: Config = nyx.config.defaults("test")
+    live_cfg.secret_key = "nyx-test-secret-change-me-32bytes!"
+    live_cfg.csrf_enabled = False
+    live_cfg.session_store = "cookie"
+    live_cfg.session_enabled = True
+    live_cfg.metrics_enabled = False
+    live_cfg.log_requests = False
+    live_cfg.rate_limit_enabled = False
+    live_cfg.auto_migrate = False
+    live_cfg.db_pool_size = 1
+    live_cfg.db_path = url
+    live: Application = nyx.app.boot(live_cfg, setup)
+    live_mail: str = "faz3-" + stamp() + "@example.com"
+    exercise(live, live_mail)
+    forget(live, live_mail)
+    nyx.app.shutdown(live)
+    print("v283_accounts_test ok (" + dialect + ")")
+else:
+    print("v283_accounts_test ok")

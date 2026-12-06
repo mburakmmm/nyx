@@ -20,7 +20,7 @@ Tel sürümü `nyx-ui 1` dir. Paket sürümünden ayrıdır. Uyumsuz kabuk `nyx 
 
 ## Migration notu
 
-`005_ui_idem_upload_harden` demo DB’de tabloları yeniden kurar (kayıp kabul). `006_ui_upload_state` üretim dostu `ALTER` ile `state` ekler; mevcut upload satırlarını silmez.
+`005_ui_idem_upload_harden` mevcut satırları silmez; `state`, `payload_hash`, `created_ms` ve `stored_key` sütunlarını ekler. `006_ui_upload_state` aynı şekilde `state` ekler. Yukarı göç `DROP TABLE` veya `TRUNCATE` içerirse `nyx.db.migrate` dosyayı reddeder.
 
 ## Yayın kapısı
 

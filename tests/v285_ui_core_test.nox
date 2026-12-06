@@ -1,0 +1,110 @@
+# install_core: hesap ve depolama koku uygulamadan. Reload yalniz development.
+import nox.fs
+import nox.strings
+import nox.test
+from nox.http import HttpRequest, HttpResponse
+import nyx.accounts
+import nyx.app
+import nyx.config
+import nyx.testing
+import nyx.ui_net
+import nyx.ui_rpc
+from nyx.app import Application
+from nyx.config import Config
+from nyx.storage import StorageError
+
+def setup_core(application: Application) -> None:
+    nyx.ui_rpc.install_core(application)
+
+def cookie_of(resp: HttpResponse) -> str:
+    raw: str | None = nyx.testing.extract_set_cookie(resp)
+    if raw == None:
+        return ""
+    cut: int = nox.strings.index_of(raw, ";")
+    if cut < 0:
+        return raw
+    return raw[0:cut]
+
+def call(application: Application, method: str, path: str, body: str, cookie: str, csrf: str) -> HttpResponse:
+    headers: dict[str, str] = {}
+    if len(cookie) > 0:
+        headers["Cookie"] = cookie
+    if len(csrf) > 0:
+        headers["X-CSRF-Token"] = csrf
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+    return nyx.app.dispatch(application, HttpRequest(method, path, body, headers, ""))
+
+root: str = nyx.testing.scratch("nyx_ui_core_store")
+cfg: Config = nyx.config.defaults("test")
+cfg.secret_key = "nyx-ui-core-secret-key-32b!!!!"
+cfg.db_path = ":memory:"
+cfg.jobs_db_path = ":memory:"
+cfg.migrate_path = ""
+cfg.auto_migrate = False
+cfg.csrf_enabled = True
+cfg.session_enabled = True
+cfg.session_store = "cookie"
+cfg.log_requests = False
+cfg.rate_limit_enabled = False
+cfg.metrics_enabled = False
+cfg.storage_path = root
+application: Application = nyx.app.boot(cfg, setup_core)
+nox.test.assert_true(nox.fs.is_dir(root), "kok olustu")
+nyx.accounts.register(application, "ada@example.com", "password1")
+opened: HttpResponse = call(application, "GET", "/ui/session", "", "", "")
+cookie: str = cookie_of(opened)
+csrf: str = nyx.ui_net.csrf_of(opened.body)
+login: HttpResponse = call(application, "POST", "/ui/rpc", "{\"op\":\"session.login\",\"email\":\"ada@example.com\",\"password\":\"password1\",\"generation\":1}", cookie, csrf)
+nox.test.assert_eq_int(login.status, 200, "hesap girisi")
+nox.test.assert_true(len(nyx.ui_net.user_of(login.body)) > 0, "kullanici")
+notes: HttpResponse = call(application, "POST", "/ui/rpc", "{\"op\":\"notes.list\",\"generation\":2}", cookie_of(login), nyx.ui_net.csrf_of(login.body))
+nox.test.assert_eq_int(notes.status, 404, "demo op yok")
+reload: HttpResponse = call(application, "GET", "/ui/runtime/reload.json", "", "", "")
+nox.test.assert_eq_int(reload.status, 404, "testte reload yok")
+nyx.app.shutdown(application)
+
+def setup_dev(application: Application) -> None:
+    nyx.ui_rpc.install_core(application)
+
+dev: Config = nyx.config.defaults("development")
+dev.secret_key = "nyx-ui-dev-secret-key-32bytes!!"
+dev.db_path = ":memory:"
+dev.jobs_db_path = ":memory:"
+dev.migrate_path = ""
+dev.auto_migrate = False
+dev.csrf_enabled = False
+dev.session_enabled = False
+dev.log_requests = False
+dev.rate_limit_enabled = False
+dev.metrics_enabled = False
+dev.log_json = False
+dev.storage_path = nyx.testing.scratch("nyx_ui_core_dev_store")
+dev_app: Application = nyx.app.boot(dev, setup_dev)
+live: HttpResponse = call(dev_app, "GET", "/ui/runtime/reload.json", "", "", "")
+nox.test.assert_eq_int(live.status, 200, "gelistirmede reload")
+nyx.app.shutdown(dev_app)
+
+def setup_empty(application: Application) -> None:
+    nyx.ui_rpc.install_core(application)
+
+empty: Config = nyx.config.defaults("test")
+empty.secret_key = "nyx-ui-empty-secret-key-32b!!!"
+empty.db_path = ":memory:"
+empty.jobs_db_path = ":memory:"
+empty.migrate_path = ""
+empty.auto_migrate = False
+empty.csrf_enabled = False
+empty.session_enabled = False
+empty.log_requests = False
+empty.rate_limit_enabled = False
+empty.metrics_enabled = False
+empty.storage_path = ""
+miss: int = 0
+try:
+    nyx.app.boot(empty, setup_empty)
+    miss = 0
+except StorageError:
+    miss = 1
+nox.test.assert_eq_int(miss, 1, "bos kok reddedilir")
+print("v285_ui_core_test ok")

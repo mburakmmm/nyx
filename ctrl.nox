@@ -14,6 +14,7 @@ from nox.router import Context
 import nyx.response
 import nyx.view
 import nyx.runtime
+import nyx.ui_ssr
 from nyx.config import Config
 
 def redirect(location: str) -> HttpResponse:
@@ -106,26 +107,29 @@ def render_layout(status: int, layout: str, view: str, context: dict[str, str]) 
     body: str = nyx.view.render_with_layout(layout, view, context)
     return html(status, body)
 
+def _private(status: int, body: str) -> HttpResponse:
+    return nyx.response.with_header(html(status, body), "X-Robots-Tag", "noindex, nofollow")
+
 def not_found() -> HttpResponse:
-    return html(404, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Not Found</title></head><body><h1>Not Found</h1></body></html>")
+    return _private(404, nyx.ui_ssr.error_document("Not Found", "Not Found", "Not Found"))
 
 def not_found_json() -> HttpResponse:
     return json(404, "{\"error\":\"not_found\"}")
 
 def forbidden() -> HttpResponse:
-    return html(403, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Forbidden</title></head><body><h1>Forbidden</h1></body></html>")
+    return _private(403, nyx.ui_ssr.error_document("Forbidden", "Forbidden", "Forbidden"))
 
 def forbidden_json() -> HttpResponse:
     return json(403, "{\"error\":\"forbidden\"}")
 
 def server_error() -> HttpResponse:
-    return html(500, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Error</title></head><body><h1>Internal Server Error</h1></body></html>")
+    return _private(500, nyx.ui_ssr.error_document("Error", "Internal Server Error", "Internal Server Error"))
 
 def server_error_json() -> HttpResponse:
     return json(500, "{\"error\":\"internal_server_error\"}")
 
 def unprocessable() -> HttpResponse:
-    return html(422, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Unprocessable</title></head><body><h1>Unprocessable Entity</h1></body></html>")
+    return _private(422, nyx.ui_ssr.error_document("Unprocessable", "Unprocessable Entity", "Unprocessable Entity"))
 
 # Form re-render icin kacisli HTML hata listesi.
 def errors_html(errors: list[str]) -> str:
@@ -139,8 +143,7 @@ def errors_html(errors: list[str]) -> str:
     return out + "</ul>"
 
 def unprocessable_html(errors: list[str]) -> HttpResponse:
-    body: str = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Unprocessable</title></head><body><h1>Unprocessable Entity</h1>" + errors_html(errors) + "</body></html>"
-    return html(422, body)
+    return _private(422, nyx.ui_ssr.error_document_list("Unprocessable", "Unprocessable Entity", errors))
 
 # 'nyx.model.validate_required' gibi fonksiyonlardan gelen hata mesaji
 # listesini '{"errors":[...]}' JSON govdeli 422 yaniti olarak doner

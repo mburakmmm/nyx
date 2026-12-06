@@ -41,9 +41,12 @@ nyx.cli_gen.generate_auth(root)
 snippet: str = nox.fs.read_to_string(root + "/config/auth_routes.nox.snippet")
 nox.test.assert_true(nox.strings.contains(snippet, "nox.json.dump_string"), "dump_string")
 nox.test.assert_true(not nox.strings.contains(snippet, "encode_string"), "old json name is gone")
-nox.test.assert_true(nox.strings.contains(snippet, "nyx.auth_engine_mysql.register"), "mysql register")
-nox.test.assert_true(nox.strings.contains(snippet, "nyx.auth_engine_pg.register"), "pg register")
-nox.test.assert_true(nox.strings.contains(snippet, "nyx.auth_engine.register"), "sqlite register")
+nox.test.assert_true(nox.strings.contains(snippet, "nyx.accounts.register"), "tek kayit")
+nox.test.assert_true(nox.strings.contains(snippet, "nyx.accounts.authenticate"), "tek giris")
+nox.test.assert_true(nox.strings.contains(snippet, "nyx.accounts.logout"), "tek cikis")
+nox.test.assert_true(nox.strings.contains(snippet, "nyx.accounts.reset_password"), "tek sifirlama")
+nox.test.assert_true(not nox.strings.contains(snippet, "auth_engine_pg.register"), "pg dal yok")
+nox.test.assert_true(not nox.strings.contains(snippet, "auth_engine_mysql.register"), "mysql dal yok")
 
 imports: str = ""
 body: str = ""

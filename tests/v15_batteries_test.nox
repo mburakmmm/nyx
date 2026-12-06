@@ -78,7 +78,7 @@ if not nox.fs.exists(root):
     nox.fs.create_dir(root)
 hit_limit: bool = False
 try:
-    nyx.storage.store_limited(root, "x.txt", "hello", 2, "text/plain")
+    nyx.storage.store_limited(root, "x.txt", "hello", 2, "text/plain", "ada")
 except StorageError:
     hit_limit = True
 nox.test.assert_true(hit_limit, "size limit")

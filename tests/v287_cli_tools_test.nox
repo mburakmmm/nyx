@@ -1,0 +1,98 @@
+# v287 CLI araclari testleri:
+# - nyx.db.status_url / nyx db status
+# - nyx.job.retry_dead / retry_all_dead / nyx jobs retry
+# - nyx ui doctor / nyx ui build -o / nyx ui check --max-kb
+
+import nox.fs
+import nox.os
+import nox.path
+import nox.process
+import nox.strings
+import nox.test
+import nox.time
+import nox.uuid
+from nox.process import ProcessError
+from nox.sqlite import Connection
+import nyx.cli_app
+import nyx.db
+import nyx.job
+import nyx.testing
+
+def _has_zig() -> bool:
+    try:
+        out: nox.process.Output = nox.process.Command("zig").arg("version").run()
+        return out.status == 0
+    except ProcessError:
+        return False
+
+root: str = nyx.testing.scratch("nyx_v287_cli_" + nox.uuid.uuid4())
+nox.fs.create_dir_all(root)
+
+# 1) db.status_url: applied + pending dogru raporlanir
+mig_dir: str = nox.path.join(root, "migrate")
+nox.fs.create_dir_all(mig_dir)
+nox.fs.write_string(mig_dir + "/001_first.sql", "CREATE TABLE t1 (id INTEGER PRIMARY KEY);")
+db_path: str = nox.path.join(root, "app.sqlite")
+nox.test.assert_eq_int(nyx.db.migrate_url(db_path, mig_dir), 1, "ilk migration uygulanir")
+nox.fs.write_string(mig_dir + "/002_second.sql", "CREATE TABLE t2 (id INTEGER PRIMARY KEY);")
+
+st: list[str] = nyx.db.status_url(db_path, mig_dir)
+nox.test.assert_eq_int(len(st), 2, "iki migration satiri")
+nox.test.assert_eq_str(st[0], "applied  001_first.sql", "ilk applied")
+nox.test.assert_eq_str(st[1], "pending  002_second.sql", "ikinci pending")
+
+nox.test.assert_eq_int(nyx.db.migrate_url(db_path, mig_dir), 1, "ikinci migration uygulanir")
+st2: list[str] = nyx.db.status_url(db_path, mig_dir)
+nox.test.assert_eq_str(st2[1], "applied  002_second.sql", "ikinci de applied")
+
+# 2) job.retry_dead ve retry_all_dead
+jobs_path: str = nox.path.join(root, "jobs.sqlite")
+jdb: Connection = nyx.db.open(jobs_path)
+nyx.job.ensure_schema(jdb)
+now: int = nox.time.now_ms()
+id1: int = nyx.job.enqueue(jdb, "SendMail", "{\"n\":1}", now - 1000)
+id2: int = nyx.job.enqueue(jdb, "SendMail", "{\"n\":2}", now - 1000)
+jdb.execute("UPDATE jobs SET status = 'failed', attempts = 5, last_error = 'boom' WHERE id = " + str(id1))
+jdb.execute("UPDATE jobs SET status = 'failed', attempts = 5, last_error = 'boom2' WHERE id = " + str(id2))
+nox.test.assert_eq_int(nyx.job.count_dead(jdb), 2, "iki olu is")
+
+nox.test.assert_eq_int(nyx.job.retry_dead(jdb, id1), 1, "tek is yeniden kuyrukta")
+nox.test.assert_eq_int(nyx.job.count_dead(jdb), 1, "bir olu is kaldi")
+nox.test.assert_eq_int(nyx.job.retry_dead(jdb, id1), 0, "zaten queued olan tekrar retry edilmez")
+
+nox.test.assert_eq_int(nyx.job.retry_all_dead(jdb), 1, "kalan tum olu isler kuyrukta")
+nox.test.assert_eq_int(nyx.job.count_dead(jdb), 0, "olu is kalmadi")
+
+got: str | None = nyx.job.reserve(jdb)
+nox.test.assert_true(got != None, "retry edilen is reserve edilir")
+jdb.close()
+
+# 3) CLI: ui doctor + ui build -o + ui check (--max-kb) (zig varsa tam calisir)
+if _has_zig():
+    doc_argv: list[str] = ["ui", "doctor"]
+    doc_rc: int = nyx.cli_app.execute(doc_argv)
+    nox.test.assert_eq_int(doc_rc, 0, "ui doctor basarili")
+
+    out_wasm: str = nox.path.join(nox.path.join(root, "out"), "hello_custom.wasm")
+    build_argv: list[str] = ["ui", "build", "examples/ui/hello.nox", "-o", out_wasm]
+    build_rc: int = nyx.cli_app.execute(build_argv)
+    nox.test.assert_eq_int(build_rc, 0, "ui build -o basarili")
+    nox.test.assert_true(nox.fs.is_file(out_wasm), "ozel -o wasm dosyasi yazildi")
+
+    chk_argv: list[str] = ["ui", "check", "examples/ui/hello.nox"]
+    chk_rc: int = nyx.cli_app.execute(chk_argv)
+    nox.test.assert_eq_int(chk_rc, 0, "ui check basarili")
+
+    chk_fail_argv: list[str] = ["ui", "check", "examples/ui/hello.nox", "--max-kb", "1"]
+    chk_fail_rc: int = nyx.cli_app.execute(chk_fail_argv)
+    nox.test.assert_eq_int(chk_fail_rc, 1, "ui check --max-kb asiminda hata doner")
+
+# Eksik dosya her ortamda hata doner
+miss_chk: list[str] = ["ui", "check", "does_not_exist_page.nox"]
+nox.test.assert_eq_int(nyx.cli_app.execute(miss_chk), 1, "eksik sayfa ui check reddeder")
+
+# 4) CLI: jobs retry gecersiz hedef reddi
+bad_retry: list[str] = ["jobs", "retry", "not-a-number"]
+nox.test.assert_eq_int(nyx.cli_app.execute(bad_retry), 1, "gecersiz jobs retry reddedilir")
+
+print("v287_cli_tools_test ok")

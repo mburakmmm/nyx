@@ -26,6 +26,7 @@ cfg.log_requests = False
 cfg.rate_limit_enabled = False
 cfg.metrics_enabled = False
 cfg.secure_cookies = False
+cfg.storage_path = nyx.testing.scratch("nyx_ui_board_store")
 
 application: Application = nyx.app.boot(cfg, setup)
 

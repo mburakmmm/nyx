@@ -1,0 +1,348 @@
+# Aura Social arayüzü. Yazar HTML, CSS ve JS yazmaz.
+# noxc build --target wasm32-freestanding --asyncify examples/aura/studio.nox -o examples/aura/public/aura.wasm
+
+import nox.json
+import nox.strings
+import nyx.ui
+import nyx.ui_net
+import nyx.ui_session
+from nox.http import HttpResponse
+from nox.json import JsonError, JsonValue
+from nyx.ui import Node
+from nyx.ui_session import Event
+
+class Essay:
+    id: int
+    title: str
+    body: str
+    when: str
+    who: str
+
+    def __init__(self: Essay, id: int, title: str, body: str, when: str, who: str) -> None:
+        self.id = id
+        self.title = title
+        self.body = body
+        self.when = when
+        self.who = who
+
+class Site:
+    route: str
+    post_id: int
+    user: str
+    csrf: str
+    gen: int
+    email: str
+    password: str
+    title: str
+    body: str
+    title_err: str
+    notice: str
+    notice_level: int
+    posts: list[Essay]
+
+    def __init__(self: Site) -> None:
+        self.route = "home"
+        self.post_id = 0
+        self.user = ""
+        self.csrf = ""
+        self.gen = 0
+        self.email = ""
+        self.password = ""
+        self.title = ""
+        self.body = ""
+        self.title_err = ""
+        self.notice = ""
+        self.notice_level = 0
+        self.posts = []
+
+def _field(item: JsonValue, key: str) -> str:
+    got: JsonValue = nox.json.get_or_null(item, key)
+    if nox.json.is_string(got):
+        return nox.json.as_string(got)
+    return ""
+
+def _essays(body: str) -> list[Essay]:
+    out: list[Essay] = []
+    try:
+        v: JsonValue = nox.json.parse(body)
+        arr: JsonValue = nox.json.get_or_null(v, "posts")
+        if not nox.json.is_array(arr):
+            return out
+        i: int = 0
+        n: int = nox.json.array_len(arr)
+        while i < n:
+            item: JsonValue = nox.json.array_get(arr, i)
+            id: int = 0
+            idv: JsonValue = nox.json.get_or_null(item, "id")
+            if nox.json.is_number(idv):
+                id = nox.json.as_int(idv)
+            out.append(Essay(id, _field(item, "title"), _field(item, "body"), _field(item, "when"), _field(item, "who")))
+            i = i + 1
+    except JsonError:
+        return out
+    return out
+
+def _excerpt(body: str) -> str:
+    if len(body) <= 160:
+        return body
+    return body[0:160] + "…"
+
+def _find(state: Site, id: int) -> Essay | None:
+    i: int = 0
+    while i < len(state.posts):
+        if state.posts[i].id == id:
+            return state.posts[i]
+        i = i + 1
+    return None
+
+def _theme() -> None:
+    nyx.ui.theme("light", "cozy", "sand")
+    nyx.ui.theme_tokens("1.15rem", "Palatino,Georgia,serif", "220ms", "1.1rem")
+
+def _bar(shell: Node, state: Site) -> None:
+    bar: Node = nyx.ui.app_bar(shell, "Aura Social", "bar")
+    nyx.ui.button(bar, "Yazılar", "home", "nav_home")
+    nyx.ui.button(bar, "Stüdyo", "studio", "nav_studio")
+    if len(state.user) == 0:
+        nyx.ui.button(bar, "Giriş", "giris", "nav_giris")
+    else:
+        nyx.ui.button(bar, "Çıkış", "logout", "nav_out")
+
+def _home(col: Node, state: Site) -> None:
+    nyx.ui.heading(col, "Sakin yazılar.", 1, "h")
+    nyx.ui.copy(col, "Kısa denemeler, acele etmeden.", "muted", "deck")
+    if len(state.posts) == 0:
+        nyx.ui.empty_state(col, "Henüz yazı yok. İlk not stüdyoda.", "empty")
+        return
+    i: int = 0
+    while i < len(state.posts):
+        essay: Essay = state.posts[i]
+        card: Node = nyx.ui.card(col, "c" + str(essay.id))
+        nyx.ui.pad(card, "md")
+        nyx.ui.gap(card, "xs")
+        nyx.ui.heading(card, essay.title, 2, "t" + str(essay.id))
+        meta: str = essay.when
+        if len(essay.who) > 0:
+            meta = meta + " · " + essay.who
+        nyx.ui.copy(card, meta, "caption", "m" + str(essay.id))
+        nyx.ui.copy(card, _excerpt(essay.body), "body", "x" + str(essay.id))
+        nyx.ui.button_intent(card, "Oku", "open_" + str(essay.id), "primary", "o" + str(essay.id))
+        i = i + 1
+
+def _post(col: Node, state: Site) -> None:
+    nyx.ui.button(col, "Yazılara dön", "home", "back")
+    essay: Essay | None = _find(state, state.post_id)
+    if essay == None:
+        nyx.ui.empty_state(col, "Bu yazı yok.", "missing")
+        return
+    nyx.ui.heading(col, essay.title, 1, "ph")
+    meta: str = essay.when
+    if len(essay.who) > 0:
+        meta = meta + " · " + essay.who
+    nyx.ui.copy(col, meta, "caption", "pm")
+    nyx.ui.copy(col, essay.body, "body", "pb")
+
+def _account(col: Node, state: Site, heading: str, lead: str, submit: str, event: str, alt: str, alt_event: str) -> None:
+    nyx.ui.heading(col, heading, 1, "ah")
+    nyx.ui.copy(col, lead, "muted", "al")
+    nyx.ui.label(col, "E-posta", "email", "el")
+    nyx.ui.field(col, state.email, "email", "email")
+    nyx.ui.label(col, "Parola", "password", "pl")
+    nyx.ui.secret(col, state.password, "password", "password")
+    nyx.ui.button_intent(col, submit, event, "primary", "submit")
+    nyx.ui.link(col, alt, alt_event, "alt")
+
+def _studio(col: Node, state: Site) -> None:
+    if len(state.user) == 0:
+        nyx.ui.heading(col, "Stüdyo", 1, "sh")
+        nyx.ui.copy(col, "Yazı bırakmak için giriş yap.", "muted", "sl")
+        nyx.ui.button_intent(col, "Giriş", "giris", "primary", "go_giris")
+        nyx.ui.link(col, "Hesap aç", "kayit", "go_kayit")
+        return
+    nyx.ui.copy(col, state.user, "caption", "who")
+    nyx.ui.heading(col, "Yeni yazı", 1, "sh")
+    card: Node = nyx.ui.card(col, "compose")
+    nyx.ui.pad(card, "md")
+    nyx.ui.gap(card, "sm")
+    nyx.ui.label(card, "Başlık", "title", "tl")
+    nyx.ui.field(card, state.title, "title", "title")
+    if len(state.title_err) > 0:
+        nyx.ui.error(card, state.title_err, "title", "te")
+    nyx.ui.label(card, "Gövde", "body", "bl")
+    nyx.ui.area(card, state.body, "body", "body")
+    nyx.ui.button_intent(card, "Yayınla", "save", "primary", "save")
+    nyx.ui.heading(col, "Yazıların", 2, "mine")
+    shown: int = 0
+    i: int = 0
+    while i < len(state.posts):
+        essay: Essay = state.posts[i]
+        if essay.who == _who_of(state.user):
+            row: Node = nyx.ui.card(col, "mine" + str(essay.id))
+            nyx.ui.pad(row, "sm")
+            line: Node = nyx.ui.row(row, "line" + str(essay.id))
+            nyx.ui.copy(line, essay.title, "emphasis", "mt" + str(essay.id))
+            nyx.ui.button(line, "Sil", "del_" + str(essay.id), "d" + str(essay.id))
+            shown = shown + 1
+        i = i + 1
+    if shown == 0:
+        nyx.ui.empty_state(col, "Henüz yazın yok.", "none")
+
+def _who_of(email: str) -> str:
+    at: int = nox.strings.index_of(email, "@")
+    if at <= 0:
+        return ""
+    return email[0:at]
+
+def view(state: Site) -> Node:
+    _theme()
+    page: Node = nyx.ui.root()
+    shell: Node = nyx.ui.scaffold(page, "shell")
+    _bar(shell, state)
+    col: Node = nyx.ui.column(shell, "col")
+    nyx.ui.max_width(col, "md")
+    nyx.ui.gap(col, "md")
+    nyx.ui.pad(col, "lg")
+    if len(state.notice) > 0:
+        nyx.ui.notice(col, state.notice, state.notice_level, "note")
+    if state.route == "giris":
+        _account(col, state, "Giriş", "Yazılarını stüdyoda bırak.", "Giriş yap", "login", "Hesabın yok mu?", "kayit")
+    else:
+        if state.route == "kayit":
+            _account(col, state, "Kaydol", "Stüdyo bu hesapla açılır.", "Hesap aç", "register", "Girişin var mı?", "giris")
+        else:
+            if state.route == "studio":
+                _studio(col, state)
+            else:
+                if state.route == "post":
+                    _post(col, state)
+                else:
+                    _home(col, state)
+    return page
+
+def apply_body(state: Site, resp: HttpResponse) -> None:
+    state.csrf = nyx.ui_net.csrf_of(resp.body)
+    got: str = nyx.ui_net.user_of(resp.body)
+    if len(got) > 0:
+        state.user = got
+    g: int = nyx.ui_net.generation_of(resp.body)
+    if g >= 0:
+        state.gen = g
+    err: str = nyx.ui_net.error_of(resp.body)
+    if len(err) > 0:
+        state.notice = err
+        state.notice_level = 3
+    if nyx.ui_net.has_posts(resp.body):
+        state.posts = _essays(resp.body)
+
+def _load(state: Site) -> None:
+    state.gen = state.gen + 1
+    listed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"posts.feed\",\"generation\":" + str(state.gen) + "}", state.csrf)
+    apply_body(state, listed)
+
+def boot(state: Site) -> None:
+    resp: HttpResponse = nyx.ui_net.get_session()
+    apply_body(state, resp)
+    _load(state)
+
+def _go(state: Site, route: str) -> None:
+    state.route = route
+    nyx.ui.navigate(route)
+
+def _open(state: Site, id: int) -> None:
+    state.post_id = id
+    state.route = "post"
+    state.notice = ""
+    nyx.ui.navigate("yazi_" + str(id))
+
+def apply(state: Site, ev: Event) -> None:
+    if ev.kind == "nav":
+        if ev.name == "home" or ev.name == "giris" or ev.name == "kayit" or ev.name == "studio":
+            state.route = ev.name
+            return
+        if nox.strings.starts_with(ev.name, "yazi_"):
+            state.post_id = int(ev.name[5:len(ev.name)])
+            state.route = "post"
+        return
+    if ev.kind == "input" and ev.name == "email":
+        state.email = ev.value
+    if ev.kind == "input" and ev.name == "password":
+        state.password = ev.value
+    if ev.kind == "input" and ev.name == "title":
+        state.title = ev.value
+    if ev.kind == "input" and ev.name == "body":
+        state.body = ev.value
+    if ev.kind == "click" and (ev.name == "home" or ev.name == "giris" or ev.name == "kayit" or ev.name == "studio"):
+        state.notice = ""
+        _go(state, ev.name)
+        return
+    if ev.kind == "click" and nox.strings.starts_with(ev.name, "open_"):
+        _open(state, int(ev.name[5:len(ev.name)]))
+        return
+    if ev.kind == "click" and ev.name == "login":
+        state.gen = state.gen + 1
+        body: str = "{\"op\":\"session.login\",\"email\":" + nox.json.dump_string(state.email) + ",\"password\":" + nox.json.dump_string(state.password) + ",\"generation\":" + str(state.gen) + "}"
+        resp: HttpResponse = nyx.ui_net.post_rpc(body, state.csrf)
+        apply_body(state, resp)
+        if len(state.user) > 0:
+            state.password = ""
+            state.notice = "giriş tamam"
+            state.notice_level = 1
+            _go(state, "studio")
+        return
+    if ev.kind == "click" and ev.name == "register":
+        state.gen = state.gen + 1
+        body_r: str = "{\"op\":\"session.register\",\"email\":" + nox.json.dump_string(state.email) + ",\"password\":" + nox.json.dump_string(state.password) + ",\"generation\":" + str(state.gen) + "}"
+        made: HttpResponse = nyx.ui_net.post_rpc(body_r, state.csrf)
+        apply_body(state, made)
+        if len(state.user) > 0:
+            state.password = ""
+            state.notice = "hesap açıldı"
+            state.notice_level = 1
+            _go(state, "studio")
+        return
+    if ev.kind == "click" and ev.name == "logout":
+        state.gen = state.gen + 1
+        out: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"session.logout\",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, out)
+        state.user = ""
+        state.notice = ""
+        _go(state, "home")
+        return
+    if ev.kind == "click" and ev.name == "save":
+        state.title_err = ""
+        if len(state.title) == 0 or len(state.body) == 0:
+            state.title_err = "başlık ve gövde gerekli"
+            state.notice = "form eksik"
+            state.notice_level = 2
+            return
+        state.gen = state.gen + 1
+        saved: str = "{\"op\":\"posts.create\",\"title\":" + nox.json.dump_string(state.title) + ",\"body\":" + nox.json.dump_string(state.body) + ",\"generation\":" + str(state.gen) + "}"
+        wrote: HttpResponse = nyx.ui_net.post_rpc(saved, state.csrf)
+        apply_body(state, wrote)
+        if wrote.status >= 200 and wrote.status < 300 and len(nyx.ui_net.error_of(wrote.body)) == 0:
+            state.title = ""
+            state.body = ""
+            state.notice = "yayında"
+            state.notice_level = 1
+        return
+    if ev.kind == "click" and nox.strings.starts_with(ev.name, "del_"):
+        state.gen = state.gen + 1
+        killed: HttpResponse = nyx.ui_net.post_rpc("{\"op\":\"posts.delete\",\"id\":" + ev.name[4:len(ev.name)] + ",\"generation\":" + str(state.gen) + "}", state.csrf)
+        apply_body(state, killed)
+        if killed.status >= 200 and killed.status < 300 and len(nyx.ui_net.error_of(killed.body)) == 0:
+            state.notice = "silindi"
+            state.notice_level = 1
+        return
+
+def run() -> None:
+    state: Site = Site()
+    nyx.ui.history()
+    boot(state)
+    while True:
+        nyx.ui.frame(view(state))
+        ev: Event = nyx.ui_session.poll_event()
+        if ev.kind == "stop":
+            return
+        apply(state, ev)
+
+run()

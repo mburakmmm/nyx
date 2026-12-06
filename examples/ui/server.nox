@@ -14,6 +14,7 @@ from nyx.config import Config
 cfg: Config = nyx.config.defaults("development")
 cfg.secret_key = "nyx-ui-notes-secret-key-32b!!"
 cfg.db_path = "examples/ui/db/notes.sqlite"
+cfg.storage_path = "examples/ui/db/files"
 cfg.migrate_path = "examples/ui/db/migrate"
 cfg.jobs_db_path = ":memory:"
 cfg.log_requests = False

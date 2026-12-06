@@ -1,0 +1,110 @@
+# nyx.accounts - kayit, giris, cikis, kilitleme ve sifirlama.
+# Lehce Application uzerinden secilir. Oturum satiri cikisla silinir.
+
+import nyx.app
+import nyx.auth_engine
+import nyx.auth_engine_mysql
+import nyx.auth_engine_pg
+import nyx.runtime
+import nyx.session_store
+import nyx.session_store_mysql
+import nyx.session_store_pg
+from nyx.app import Application
+from nyx.auth_engine import AuthEngineError
+
+def ensure_schema(application: Application) -> None:
+    if application.dialect == "postgres":
+        nyx.auth_engine_pg.ensure_schema(nyx.app.pg(application))
+        return
+    if application.dialect == "mysql":
+        nyx.auth_engine_mysql.ensure_schema(nyx.app.mysql(application))
+        return
+    if application.dialect == "sqlite":
+        nyx.auth_engine.ensure_schema(application.db)
+        return
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def register(application: Application, email: str, password: str) -> int:
+    if application.dialect == "postgres":
+        return nyx.auth_engine_pg.register(nyx.app.pg(application), email, password)
+    if application.dialect == "mysql":
+        return nyx.auth_engine_mysql.register(nyx.app.mysql(application), email, password)
+    if application.dialect == "sqlite":
+        return nyx.auth_engine.register(application.db, email, password)
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def authenticate(application: Application, email: str, password: str) -> int:
+    if application.dialect == "postgres":
+        return nyx.auth_engine_pg.authenticate(nyx.app.pg(application), email, password)
+    if application.dialect == "mysql":
+        return nyx.auth_engine_mysql.authenticate(nyx.app.mysql(application), email, password)
+    if application.dialect == "sqlite":
+        return nyx.auth_engine.authenticate(application.db, email, password)
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def request_password_reset(application: Application, email: str) -> str:
+    if application.dialect == "postgres":
+        return nyx.auth_engine_pg.request_password_reset(nyx.app.pg(application), email)
+    if application.dialect == "mysql":
+        return nyx.auth_engine_mysql.request_password_reset(nyx.app.mysql(application), email)
+    if application.dialect == "sqlite":
+        return nyx.auth_engine.request_password_reset(application.db, email)
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def reset_password(application: Application, token: str, new_password: str) -> int:
+    if application.dialect == "postgres":
+        return nyx.auth_engine_pg.reset_password(nyx.app.pg(application), token, new_password)
+    if application.dialect == "mysql":
+        return nyx.auth_engine_mysql.reset_password(nyx.app.mysql(application), token, new_password)
+    if application.dialect == "sqlite":
+        return nyx.auth_engine.reset_password(application.db, token, new_password)
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def open_session(user_id: int) -> None:
+    nyx.auth_engine.login_session(user_id)
+
+def _drop_sessions(application: Application, user_id: int) -> None:
+    if user_id <= 0 or application.config.session_store != "db":
+        return
+    if application.dialect == "postgres":
+        nyx.session_store_pg.destroy_all_for_user(nyx.app.pg(application), user_id)
+        return
+    if application.dialect == "mysql":
+        nyx.session_store_mysql.destroy_all_for_user(nyx.app.mysql(application), user_id)
+        return
+    nyx.session_store.destroy_all_for_user(application.db, user_id)
+
+def logout(application: Application) -> None:
+    user_id: int = nyx.session_store.user_id_from_session_json(nyx.runtime.session_json())
+    nyx.auth_engine.logout_session()
+    _drop_sessions(application, user_id)
+
+def logout_current(application: Application) -> None:
+    nyx.auth_engine.logout_session()
+
+def logout_all(application: Application, user_id: int) -> None:
+    _drop_sessions(application, user_id)
+
+def change_password(application: Application, user_id: int, current_password: str, new_password: str) -> None:
+    if application.dialect == "postgres":
+        nyx.auth_engine_pg.change_password(nyx.app.pg(application), user_id, current_password, new_password)
+        return
+    if application.dialect == "mysql":
+        nyx.auth_engine_mysql.change_password(nyx.app.mysql(application), user_id, current_password, new_password)
+        return
+    if application.dialect == "sqlite":
+        nyx.auth_engine.change_password(application.db, user_id, current_password, new_password)
+        return
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)
+
+def unlock(application: Application, email: str) -> None:
+    if application.dialect == "postgres":
+        nyx.auth_engine_pg.unlock(nyx.app.pg(application), email)
+        return
+    if application.dialect == "mysql":
+        nyx.auth_engine_mysql.unlock(nyx.app.mysql(application), email)
+        return
+    if application.dialect == "sqlite":
+        nyx.auth_engine.unlock(application.db, email)
+        return
+    raise AuthEngineError("desteklenmeyen lehce: " + application.dialect)

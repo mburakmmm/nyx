@@ -11,7 +11,7 @@ if nox.fs.exists(root):
 else:
     nox.fs.create_dir(root)
 
-key: str = nyx.storage.store(root, "avatar.png", "binary-icerik-verisi")
+key: str = nyx.storage.store(root, "avatar.png", "binary-icerik-verisi", "ada", 1024)
 nox.test.assert_true(len(key) > 0, "store bos olmayan key doner")
 nox.test.assert_true(nyx.storage.exists(root, key), "store sonrasi dosya var olmali")
 nyx.storage.clear_reparse_cache()
@@ -28,7 +28,7 @@ nox.test.assert_true(nyx.storage.verify_checksum(root, key), "checksum dogrulanm
 url: str = nyx.storage.url_path(key)
 nox.test.assert_eq_str(url, "/storage/" + key, "url_path dogru onek uretmeli")
 
-traversal_key: str = nyx.storage.store(root, "../../etc/passwd", "zararli")
+traversal_key: str = nyx.storage.store(root, "../../etc/passwd", "zararli", "ada", 1024)
 nox.test.assert_true(not nox.strings.contains(traversal_key, ".."), "path traversal denemesi temizlenmeli")
 nox.test.assert_true(nox.strings.contains(traversal_key, "passwd"), "sadece dosya adi (basename) korunmali")
 nyx.storage.delete(root, traversal_key)
@@ -45,7 +45,7 @@ nox.test.assert_true(threw, "silinen anahtari okumak StorageError firlatir")
 
 threw2: bool = False
 try:
-    nyx.storage.store(root, "", "icerik")
+    nyx.storage.store(root, "", "icerik", "ada", 1024)
 except StorageError:
     threw2 = True
 nox.test.assert_true(threw2, "bos dosya adi StorageError firlatir")
@@ -108,6 +108,30 @@ try:
 except StorageError:
     bad_method = True
 nox.test.assert_true(bad_method, "GET store_http reddedilir")
+
+no_owner: bool = False
+try:
+    nyx.storage.store(root, "a.txt", "x", "", 1024)
+except StorageError:
+    no_owner = True
+nox.test.assert_true(no_owner, "sahip zorunlu")
+
+no_quota: bool = False
+try:
+    nyx.storage.store(root, "a.txt", "x", "ada", 0)
+except StorageError:
+    no_quota = True
+nox.test.assert_true(no_quota, "kota zorunlu")
+
+over_cap: bool = False
+try:
+    nyx.storage.store(root, "a.txt", "x", "ada", nyx.storage.byte_cap() + 1)
+except StorageError:
+    over_cap = True
+nox.test.assert_true(over_cap, "8 MiB tavan")
+
+meta: str = nyx.storage.metadata_json(root, nyx.storage.store(root, "owned.txt", "aa", "ada", 16))
+nox.test.assert_true(nox.strings.contains(meta, "\"owner\":\"ada\""), "meta sahip")
 
 import nox.path
 import nox.process

@@ -18,6 +18,9 @@ templates/ui/*.ll
 examples/blog/ui/*.wasm
 examples/blog/ui/*.ll
 examples/blog/db/*.sqlite
+examples/aura/public/*.wasm
+examples/aura/public/*.ll
+db/*.sqlite
 
 benchmarks/results/
 benchmarks/fastify/node_modules/

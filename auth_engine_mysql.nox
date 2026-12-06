@@ -133,3 +133,27 @@ def reset_password(db: MysqlConnection, token: str, new_password: str) -> int:
     upd.bind_int(1, user_id)
     upd.execute()
     return user_id
+
+def change_password(db: MysqlConnection, user_id: int, current_password: str, new_password: str) -> None:
+    if len(new_password) < 8:
+        raise AuthEngineError("password too short (min 8)")
+    stmt: Statement = db.prepare("SELECT password_digest FROM users WHERE id = ?")
+    stmt.bind_int(0, user_id)
+    rows: list[Row] = stmt.query()
+    if len(rows) == 0:
+        nyx.password.verify(nyx.auth_engine.timing_dummy_digest(), current_password)
+        raise AuthEngineError("invalid credentials")
+    if not nyx.password.verify(rows[0].get_str(0), current_password):
+        raise AuthEngineError("invalid credentials")
+    upd: Statement = db.prepare(
+        "UPDATE users SET password_digest = ?, failed_attempts = 0, locked_at_ms = 0 WHERE id = ?"
+    )
+    upd.bind_str(0, nyx.password.hash(new_password))
+    upd.bind_int(1, user_id)
+    upd.execute()
+
+def unlock(db: MysqlConnection, email: str) -> None:
+    rec: Row | None = find_by_email(db, email)
+    if rec == None:
+        return
+    _clear_failure(db, rec.get_int(0))

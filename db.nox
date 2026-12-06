@@ -726,6 +726,90 @@ def _guard_mysql(conn: MysqlConnection, name: str) -> None:
     if not held:
         raise DbError("migration kilidi kaybedildi")
 
+# SQL yorumlarini (-- ve /* */) ve tirnakli dizeleri atlayarak kucuk harfli
+# anahtar kelime dizisi cikarir.
+def _is_sql_word_byte(b: int) -> bool:
+    if b >= 97 and b <= 122:
+        return True
+    if b >= 65 and b <= 90:
+        return True
+    if b >= 48 and b <= 57:
+        return True
+    if b == 95:
+        return True
+    return False
+
+def _sql_keyword_tokens(sql: str) -> list[str]:
+    tokens: list[str] = []
+    n: int = nox.strings.byte_len(sql)
+    i: int = 0
+    while i < n:
+        b: int = nox.strings.byte_at(sql, i)
+        # Tek satir yorum: -- ... \n
+        if b == 45 and i + 1 < n and nox.strings.byte_at(sql, i + 1) == 45:
+            i = i + 2
+            while i < n and nox.strings.byte_at(sql, i) != 10:
+                i = i + 1
+            continue
+        # Blok yorum: /* ... */
+        if b == 47 and i + 1 < n and nox.strings.byte_at(sql, i + 1) == 42:
+            i = i + 2
+            while i + 1 < n:
+                if nox.strings.byte_at(sql, i) == 42 and nox.strings.byte_at(sql, i + 1) == 47:
+                    i = i + 2
+                    break
+                i = i + 1
+            else:
+                i = n
+            continue
+        # String veya tirnakli kimlik: '...', "...", `...`
+        if b == 39 or b == 34 or b == 96:
+            quote: int = b
+            i = i + 1
+            while i < n:
+                c: int = nox.strings.byte_at(sql, i)
+                if c == quote:
+                    if i + 1 < n and nox.strings.byte_at(sql, i + 1) == quote:
+                        i = i + 2
+                    else:
+                        i = i + 1
+                        break
+                else:
+                    i = i + 1
+            tokens.append("_quoted_")
+            continue
+        # Noktali virgul cumle siniri
+        if b == 59:
+            tokens.append(";")
+            i = i + 1
+            continue
+        if _is_sql_word_byte(b):
+            word: str = ""
+            while i < n and _is_sql_word_byte(nox.strings.byte_at(sql, i)):
+                ch_b: int = nox.strings.byte_at(sql, i)
+                if ch_b >= 65 and ch_b <= 90:
+                    ch_b = ch_b + 32
+                word = word + nox.strings.char_from_byte(ch_b)
+                i = i + 1
+            tokens.append(word)
+            continue
+        i = i + 1
+    return tokens
+
+# Yukari giden dosya tablo silerse veya bosaltirsa kullanici verisi gider.
+# Geri alma dosyalari bu kontrolun disindadir.
+def refuse_data_loss(sql: str, version: str) -> None:
+    tokens: list[str] = _sql_keyword_tokens(sql)
+    i: int = 0
+    n: int = len(tokens)
+    while i < n:
+        tok: str = tokens[i]
+        if tok == "truncate":
+            raise DbError("migration veri siler: " + version)
+        if tok == "drop" and i + 1 < n and tokens[i + 1] == "table":
+            raise DbError("migration veri siler: " + version)
+        i = i + 1
+
 def migrate(db: Connection, dir_path: str) -> int:
     if not nox.fs.exists(dir_path):
         raise DbError("migration dizini yok: " + dir_path)
@@ -746,6 +830,7 @@ def migrate(db: Connection, dir_path: str) -> int:
             if not _already_applied(db, version):
                 full: str = nox.path.join(dir_path, version)
                 sql: str = nox.fs.read_to_string(full)
+                refuse_data_loss(sql, version)
                 db.execute("BEGIN IMMEDIATE")
                 try:
                     db.execute(sql)
@@ -858,6 +943,7 @@ def migrate_postgres(conn: PgConnection, dir_path: str) -> int:
             if not _already_applied_pg(conn, version):
                 full: str = nox.path.join(dir_path, version)
                 sql: str = nox.fs.read_to_string(full)
+                refuse_data_loss(sql, version)
                 conn.execute("BEGIN")
                 try:
                     conn.execute(sql)
@@ -948,6 +1034,7 @@ def migrate_mysql(conn: MysqlConnection, dir_path: str) -> int:
             if not _already_applied_mysql(conn, version):
                 full: str = nox.path.join(dir_path, version)
                 sql: str = nox.fs.read_to_string(full)
+                refuse_data_loss(sql, version)
                 conn.execute("START TRANSACTION")
                 try:
                     conn.execute(sql)
@@ -1045,3 +1132,74 @@ def rollback_url(url: str, dir_path: str) -> str:
     finally:
         dbc.close()
     return v2
+
+def status(db: Connection, dir_path: str) -> list[str]:
+    if not nox.fs.exists(dir_path) or not nox.fs.is_dir(dir_path):
+        raise DbError("migration dizini yok: " + dir_path)
+    _ensure_migrations_table(db)
+    ordered: list[str] = select_up_migrations(nox.fs.read_dir(dir_path), "sqlite")
+    out: list[str] = []
+    i: int = 0
+    while i < len(ordered):
+        ver: str = ordered[i]
+        if _already_applied(db, ver):
+            out.append("applied  " + ver)
+        else:
+            out.append("pending  " + ver)
+        i = i + 1
+    return out
+
+def status_postgres(conn: PgConnection, dir_path: str) -> list[str]:
+    if not nox.fs.exists(dir_path) or not nox.fs.is_dir(dir_path):
+        raise DbError("migration dizini yok: " + dir_path)
+    _ensure_migrations_table_pg(conn)
+    ordered: list[str] = select_up_migrations(nox.fs.read_dir(dir_path), "postgres")
+    out: list[str] = []
+    i: int = 0
+    while i < len(ordered):
+        ver: str = ordered[i]
+        if _already_applied_pg(conn, ver):
+            out.append("applied  " + ver)
+        else:
+            out.append("pending  " + ver)
+        i = i + 1
+    return out
+
+def status_mysql(conn: MysqlConnection, dir_path: str) -> list[str]:
+    if not nox.fs.exists(dir_path) or not nox.fs.is_dir(dir_path):
+        raise DbError("migration dizini yok: " + dir_path)
+    _ensure_migrations_table_mysql(conn)
+    ordered: list[str] = select_up_migrations(nox.fs.read_dir(dir_path), "mysql")
+    out: list[str] = []
+    i: int = 0
+    while i < len(ordered):
+        ver: str = ordered[i]
+        if _already_applied_mysql(conn, ver):
+            out.append("applied  " + ver)
+        else:
+            out.append("pending  " + ver)
+        i = i + 1
+    return out
+
+def status_url(url: str, dir_path: str) -> list[str]:
+    dialect: str = dialect_of_url(url)
+    if dialect == "postgres":
+        conn: PgConnection = open_postgres(url)
+        try:
+            st_pg: list[str] = status_postgres(conn, dir_path)
+        finally:
+            conn.close()
+        return st_pg
+    if dialect == "mysql":
+        my: MysqlConnection = open_mysql(url)
+        try:
+            st_my: list[str] = status_mysql(my, dir_path)
+        finally:
+            my.close()
+        return st_my
+    dbc: Connection = open(url)
+    try:
+        st_sq: list[str] = status(dbc, dir_path)
+    finally:
+        dbc.close()
+    return st_sq

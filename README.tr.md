@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için Rails kapsamlı, batteries-included web framework.**  
 Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…). Ergonomi hâlâ yaklaşıyor — aşağıdaki typed API’leri tercih edin.
 
-**Sürüm:** 0.30.26 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Sürüm:** 0.31.0 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
 İç importlar paket adı `nyx` (Nox ≥ 1.12.1: tüketicinin `requires[].alias`ı farklı olabilir).
 
 ---
@@ -24,7 +24,7 @@ Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.30.26"
+      "ref": "v0.31.0"
     }
   ]
 }
@@ -169,6 +169,12 @@ Argv ayrıştırması Rune `Command` / `CliApp`. Dosya üretimi Nox. Windows’t
 ---
 
 ## Sürüm notları
+
+### 0.31.0 — Nox 2.2.113 (beta)
+- Üretim kapısı (Faz 1–7): SQLite/Postgres/MySQL üzerinde `nyx.accounts` (`register`, `authenticate`, `reset`, `change_password`, `unlock`, `logout_current`, `logout_all`), `nyx.orm` (`count`, `page`, `soft_delete`), SQL tarayıcılı migration veri kaybı koruması (`refuse_data_loss`), çökme dayanıklı iş kuyruğu (`reclaim_stale` + `retry_dead`/`retry_all_dead`), depolama sahip+kota+8 MiB tavanı, kamuya açık SEO (`nyx.ui_ssr` `document`/`article`/`robots_txt`/`sitemap_xml`), üretim JSON logu + `X-Request-Id`.
+- Güvenlik & UTF-8 sertleştirme: `mailer`, `cookie`, `storage` ve `ui_ssr` (`U+2028`/`U+2029` dahil `escape_js_string`) `byte_len` düzeltmeleri.
+- CLI araçları: `nyx ui check` (tip + wasm sızıntı/boyut bütçesi), `nyx ui doctor`, `nyx ui build -o`, `nyx ui dev --out/--server/--port`, `nyx db status`, `nyx jobs retry <id|all>`.
+- Aura Social dogfood örneği (`examples/aura/`, `aura_social.nox`).
 
 ### 0.30.26 — Nox 2.2.113 (1.0 değil)
 - Uygulama-yerel RPC registry, istek-yerel idempotency fence/lease, iç içe kanonik hash, `committing` kurtarma, atomik upload kotası, bilinmeyen katalog türü mutate, CPU/frame ayrı browser bench.

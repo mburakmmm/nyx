@@ -164,6 +164,28 @@ def reset_password(db: Connection, token: str, new_password: str) -> int:
     nyx.model.update_attrs(db, "users", rec.get_int("id"), attrs)
     return rec.get_int("id")
 
+def change_password(db: Connection, user_id: int, current_password: str, new_password: str) -> None:
+    if len(new_password) < 8:
+        raise AuthEngineError("password too short (min 8)")
+    rec: Record | None = nyx.model.find(db, "users", user_id)
+    if rec == None:
+        nyx.password.verify(timing_dummy_digest(), current_password)
+        raise AuthEngineError("invalid credentials")
+    digest: str = rec.get("password_digest")
+    if not nyx.password.verify(digest, current_password):
+        raise AuthEngineError("invalid credentials")
+    attrs: Attributes = nyx.model.attributes()
+    nyx.model.set_str(attrs, "password_digest", nyx.password.hash(new_password))
+    nyx.model.set_int(attrs, "failed_attempts", 0)
+    nyx.model.set_int(attrs, "locked_at_ms", 0)
+    nyx.model.update_attrs(db, "users", user_id, attrs)
+
+def unlock(db: Connection, email: str) -> None:
+    rec: Record | None = find_by_email(db, email)
+    if rec == None:
+        return
+    _clear_failure(db, rec)
+
 def session_data_for_user(user_id: int) -> str:
     return "{\"user_id\":" + str(user_id) + "}"
 

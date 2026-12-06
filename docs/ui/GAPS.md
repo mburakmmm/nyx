@@ -20,13 +20,13 @@ Kaynak faz: **Faz 12**. Kapanış: **Faz 14**. Geniş modern UI: Faz 15–20. Re
 12. ~~Demo RPC ayrımı~~ → `install_core` / `_bind_demo_notes`
 13. ~~Tarayıcı patchTree bench~~ → `benchmarks/ui/browser_bench.mjs`
 14. ~~ui dev serve + reload~~ → `nyx ui dev page.nox serve`
+15. ~~Kamuya açık SEO~~ → `document` / `article`, `robots_txt`, `sitemap_xml`. İçerik editörü yok
 
 ## Açık kalanlar (bilinçli / domain)
 
-15. **Yetki modeli düz (blog).** Sahip sütunu yok — UI fazı değil.
-16. **Skia / serbest CSS / Flutter Material parity** — bilinçli dışarı.
-17. **Canvas-tabanlı sanal liste** — DOM pencereleme yeterli.
-18. **Tam SSR site / SEO CMS** — hydrate iskeleti var; public site ayrı kapı.
+16. **Yetki modeli düz (blog).** Sahip sütunu yok — UI fazı değil.
+17. **Skia / serbest CSS / Flutter Material parity** — bilinçli dışarı.
+18. **Canvas-tabanlı sanal liste** — DOM pencereleme yeterli.
 19. **VoiceOver otomasyonu** — `docs/ui/A11Y.md` manuel liste.
 
 ## Geri besleme

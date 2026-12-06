@@ -1,0 +1,60 @@
+# Aura Social
+# Geliştirme (depo kökü): NYX_ENV=development NYX_PORT=8096 noxc run examples/aura/main.nox
+# İşçi:       noxc run examples/aura/main.nox -- work
+# Üretim ikili: noxc build --target linux-arm64 -o aura examples/aura/main.nox
+
+import nox.http
+import nox.os
+from nox.http import HttpRequest, HttpResponse
+import nyx.app
+import nyx.config
+import nyx.server
+import aura_social
+from nyx.app import Application
+from nyx.config import Config
+
+def setup(application: Application) -> None:
+    aura_social.install(application)
+
+def prepare(cfg: Config) -> Config:
+    if len(cfg.migrate_path) == 0 or cfg.migrate_path == "db/migrate":
+        cfg.migrate_path = aura_social.aura_root() + "/db/migrate"
+    if cfg.mail_from == "noreply@example.com":
+        cfg.mail_from = "noreply@aura-social.net"
+    return cfg
+
+cfg: Config = prepare(nyx.config.load())
+application: Application = nyx.app.boot(cfg, setup)
+
+def handle(req: HttpRequest) -> HttpResponse:
+    return nyx.app.dispatch(application, req)
+
+def serve() -> None:
+    mode: str = nyx.server.serve_mode(cfg, False)
+    print("aura social on :" + str(cfg.port) + " mode=" + mode)
+    try:
+        if nyx.server.use_listen_fd(cfg):
+            fd: int = nyx.server.listen_fd(cfg)
+            if mode == "tls":
+                nyx.server.require_tls_files(cfg)
+                nox.http.serve_fd_tls(fd, handle, cfg.tls_cert_path, cfg.tls_key_path)
+            else:
+                nox.http.serve_fd(fd, handle)
+        elif mode == "multicore_tls":
+            nyx.server.require_tls_files(cfg)
+            nox.http.serve_multicore_tls(cfg.port, handle, nyx.server.workers(cfg), cfg.tls_cert_path, cfg.tls_key_path)
+        elif mode == "multicore":
+            nox.http.serve_multicore(cfg.port, handle, nyx.server.workers(cfg))
+        elif mode == "tls":
+            nyx.server.require_tls_files(cfg)
+            nox.http.serve_tls(cfg.port, handle, cfg.tls_cert_path, cfg.tls_key_path)
+        else:
+            nox.http.serve(cfg.port, handle)
+    finally:
+        nyx.app.shutdown(application)
+
+if nox.os.arg_count() > 1 and nox.os.arg(1) == "work":
+    aura_social.work()
+    nyx.app.shutdown(application)
+else:
+    serve()

@@ -1,0 +1,461 @@
+# Aura Social. Kamuya açık sayfa, hesap, stüdyo ve yayın postası.
+# HTTP süreci işi kuyruğa yazar. Postayı jobs/worker ayrı süreç taşır.
+
+import nox.fs
+import nox.json
+import nox.os
+import nox.strings
+import nox.time
+import nyx.accounts
+import nyx.config
+import nyx.ctrl
+import nyx.db
+import nyx.job
+import nyx.mailer
+import nyx.model
+import nyx.orm
+import nyx.params
+import nyx.runtime
+import nyx.session_store
+import nyx.ui_rpc_reg
+import nyx.ui_server
+import nyx.ui_ssr
+from nox.http import HttpResponse
+from nox.sqlite import Connection
+from nox.json import JsonError, JsonValue
+from nox.os import OsError
+from nox.router import Context
+from nyx.app import Application
+from nyx.auth_engine import AuthEngineError
+from nyx.config import Config
+from nyx.job import JobRegistry
+from nyx.model import Attributes, Record
+from nyx.ui_rpc_reg import Registry
+from nyx.ui_ssr import Alt, MapUrl, Seo
+
+_registry: Registry = nyx.ui_rpc_reg.create()
+
+def _env(name: str, fallback: str) -> str:
+    try:
+        value: str = nox.os.getenv(name)
+        if len(value) == 0:
+            return fallback
+        return value
+    except OsError:
+        return fallback
+
+def aura_root() -> str:
+    return _env("NYX_AURA_ROOT", "examples/aura")
+
+def ui_root() -> str:
+    return _env("NYX_UI_ROOT", "ui")
+
+def origin() -> str:
+    fallback: str = "https://aura-social.net"
+    value: str = _env("NYX_AURA_ORIGIN", fallback)
+    if not nox.strings.starts_with(value, "https://") and not nox.strings.starts_with(value, "http://"):
+        return fallback
+    if nox.strings.contains(value, " ") or nox.strings.contains(value, "\n") or nox.strings.contains(value, "\""):
+        return fallback
+    n: int = len(value)
+    if n > 8 and value[n - 1] == "/":
+        return value[0:n - 1]
+    return value
+
+def _user_id() -> int:
+    return nyx.session_store.user_id_from_session_json(nyx.runtime.session_json())
+
+def _email_of(application: Application, user_id: int) -> str:
+    if user_id <= 0:
+        return ""
+    rec: Record | None = nyx.orm.find(application, "users", user_id)
+    if rec == None:
+        return ""
+    return rec.get("email")
+
+def _byline(email: str) -> str:
+    at: int = nox.strings.index_of(email, "@")
+    if at <= 0:
+        return "üye"
+    return email[0:at]
+
+def _date(ms: int) -> str:
+    dt: nox.time.DateTime = nox.time.from_epoch_ms(ms)
+    names: list[str] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+    name: str = names[0]
+    if dt.month >= 1 and dt.month <= 12:
+        name = names[dt.month - 1]
+    return str(dt.day) + " " + name + " " + str(dt.year)
+
+def _stamp(ms: int) -> str:
+    dt: nox.time.DateTime = nox.time.from_epoch_ms(ms)
+    return str(dt.year) + "-" + nox.time.pad2(dt.month) + "-" + nox.time.pad2(dt.day)
+
+def _digits(text: str) -> int:
+    if len(text) == 0 or len(text) > 12:
+        return 0
+    i: int = 0
+    while i < len(text):
+        b: int = nox.strings.byte_at(text[i], 0)
+        if b < 48 or b > 57:
+            return 0
+        i = i + 1
+    return int(text)
+
+def _plain(value: str) -> bool:
+    i: int = 0
+    while i < len(value):
+        b: int = nox.strings.byte_at(value[i], 0)
+        if b < 32 or b == 127:
+            return False
+        i = i + 1
+    return True
+
+def _excerpt(body: str) -> str:
+    if len(body) <= 180:
+        return body
+    return body[0:180] + "…"
+
+def _sorted(rows: list[Record]) -> list[Record]:
+    out: list[Record] = []
+    used: list[int] = []
+    while len(out) < len(rows):
+        best: int = -1
+        best_id: int = -1
+        i: int = 0
+        while i < len(rows):
+            id: int = rows[i].get_int("id")
+            seen: bool = False
+            j: int = 0
+            while j < len(used):
+                if used[j] == id:
+                    seen = True
+                j = j + 1
+            if not seen and id > best_id:
+                best_id = id
+                best = i
+            i = i + 1
+        if best < 0:
+            return out
+        used.append(best_id)
+        out.append(rows[best])
+    return out
+
+def _posts(application: Application) -> list[Record]:
+    return _sorted(nyx.orm.all_rows(application, "posts"))
+
+def _json_str(v: JsonValue, key: str) -> str:
+    item: JsonValue = nox.json.get_or_null(v, key)
+    if nox.json.is_string(item):
+        return nox.json.as_string(item)
+    return ""
+
+def _gen(v: JsonValue) -> int:
+    item: JsonValue = nox.json.get_or_null(v, "generation")
+    if nox.json.is_number(item):
+        return nox.json.as_int(item)
+    return 0
+
+def _posts_json(application: Application) -> str:
+    rows: list[Record] = _posts(application)
+    out: str = "["
+    i: int = 0
+    while i < len(rows):
+        row: Record = rows[i]
+        if i > 0:
+            out = out + ","
+        out = out + "{\"id\":" + str(row.get_int("id"))
+        out = out + ",\"title\":" + nox.json.dump_string(row.get("title"))
+        out = out + ",\"body\":" + nox.json.dump_string(row.get("body"))
+        out = out + ",\"when\":" + nox.json.dump_string(_date(row.get_int("created_ms")))
+        out = out + ",\"who\":" + nox.json.dump_string(_byline(_email_of(application, row.get_int("author_id")))) + "}"
+        i = i + 1
+    return out + "]"
+
+def _envelope(secret: str, user: str, gen: int, posts: str, err: str) -> str:
+    extra: str = ""
+    if len(posts) > 0:
+        extra = "\"posts\":" + posts
+    return nyx.ui_server.envelope(secret, user, gen, extra, err)
+
+def _auth_text(err: str) -> str:
+    if err == "invalid email":
+        return "Adres geçersiz."
+    if err == "password too short (min 8)":
+        return "Parola en az 8 karakter."
+    if err == "could not register":
+        return "Bu adres kayıtlı."
+    if err == "invalid credentials":
+        return "Adres veya parola yanlış."
+    return "İşlem tamamlanmadı."
+
+def _empty_alts() -> list[Alt]:
+    alts: list[Alt] = []
+    return alts
+
+def _shell(seo: Seo) -> HttpResponse:
+    html: str = nyx.ui_ssr.document(seo, "/ui/aura.wasm", "/ui/runtime/session.js", "tr", "")
+    return nyx.ctrl.html(200, html)
+
+def _post_seo(rec: Record) -> Seo:
+    title: str = rec.get("title")
+    body: str = rec.get("body")
+    site: str = origin() + "/?r=yazi_" + str(rec.get_int("id"))
+    return Seo(title, _excerpt(body), site, "", "article", body, True, _empty_alts())
+
+def _home(application: Application, ctx: Context) -> HttpResponse:
+    asked: str = nyx.params.get(nyx.params.from_request(ctx.request), "r", "")
+    if nox.strings.starts_with(asked, "yazi_"):
+        id: int = _digits(asked[5:len(asked)])
+        if id > 0:
+            rec: Record | None = nyx.orm.find(application, "posts", id)
+            if rec != None:
+                return _shell(_post_seo(rec))
+    rows: list[Record] = _posts(application)
+    body: str = "Aura Social sakin yazılar yayınlar."
+    if len(rows) > 0:
+        body = rows[0].get("title") + " — " + _excerpt(rows[0].get("body"))
+    seo: Seo = Seo("Aura Social", "Sakin yazılar. Aura Social, aura-social.net üzerinde.", origin() + "/", "", "website", body, True, _empty_alts())
+    return _shell(seo)
+
+def _jump(application: Application, ctx: Context) -> HttpResponse:
+    id: int = _digits(ctx.param("id"))
+    if id <= 0 or nyx.orm.find(application, "posts", id) == None:
+        return nyx.ctrl.not_found()
+    return nyx.ctrl.redirect("/?r=yazi_" + str(id))
+
+def _robots(application: Application, ctx: Context) -> HttpResponse:
+    banned: list[str] = []
+    banned.append("/ui/")
+    return nyx.ui_ssr.robots_response(origin() + "/sitemap.xml", banned)
+
+def _sitemap(application: Application, ctx: Context) -> HttpResponse:
+    rows: list[Record] = _posts(application)
+    urls: list[MapUrl] = []
+    urls.append(MapUrl(origin() + "/", ""))
+    i: int = 0
+    while i < len(rows):
+        row: Record = rows[i]
+        urls.append(MapUrl(origin() + "/?r=yazi_" + str(row.get_int("id")), _stamp(row.get_int("created_ms"))))
+        i = i + 1
+    return nyx.ui_ssr.sitemap_response(urls)
+
+def _file_for(target: str) -> str:
+    path: str = nyx.params.path_only(target)
+    root: str = aura_root()
+    ui: str = ui_root()
+    if path == "/ui/aura.wasm":
+        return root + "/public/aura.wasm"
+    if path == "/ui/styles/base.css":
+        return ui + "/styles/base.css"
+    if nox.strings.starts_with(path, "/ui/runtime/") and not nox.strings.contains(path, ".."):
+        return ui + "/runtime/" + path[12:len(path)]
+    return ""
+
+def _serve(ctx: Context) -> HttpResponse:
+    return nyx.ui_server.serve_mapped(ctx, _file_for(ctx.request.target), 0)
+
+def _session(application: Application) -> HttpResponse:
+    uid: int = _user_id()
+    user: str = ""
+    if uid > 0:
+        user = _email_of(application, uid)
+    return nyx.ui_server.json_response(200, _envelope(application.config.secret_key, user, -1, "", ""))
+
+def _login_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    email: str = _json_str(v, "email")
+    password: str = _json_str(v, "password")
+    secret: str = application.config.secret_key
+    if len(email) == 0 or len(password) == 0:
+        return nyx.ui_server.json_response(400, _envelope(secret, "", gen, "", "gecersiz"))
+    try:
+        uid: int = nyx.accounts.authenticate(application, email, password)
+        nyx.accounts.open_session(uid)
+        return nyx.ui_server.json_response(200, _envelope(secret, _email_of(application, uid), gen, "", ""))
+    except AuthEngineError:
+        return nyx.ui_server.json_response(401, _envelope(secret, "", gen, "", "kimlik yok"))
+
+def _logout_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    nyx.accounts.logout(application)
+    return nyx.ui_server.json_response(200, _envelope(application.config.secret_key, "", gen, "", ""))
+
+def _list_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    uid: int = _user_id()
+    secret: str = application.config.secret_key
+    if uid <= 0:
+        return nyx.ui_server.json_response(401, _envelope(secret, "", gen, "", "oturum yok"))
+    return nyx.ui_server.json_response(200, _envelope(secret, _email_of(application, uid), gen, _posts_json(application), ""))
+
+def _enqueue_mail(application: Application, email: str, title: str, id: int) -> bool:
+    payload: str = "{\"to\":" + nox.json.dump_string(email) + ",\"title\":" + nox.json.dump_string(title) + ",\"url\":" + nox.json.dump_string(origin() + "/?r=yazi_" + str(id)) + "}"
+    try:
+        nyx.job.enqueue(application.jobs_db, "aura.published", payload, 0)
+    except:
+        return False
+    return True
+
+def _create_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    uid: int = _user_id()
+    secret: str = application.config.secret_key
+    email: str = _email_of(application, uid)
+    if uid <= 0 or len(email) == 0:
+        return nyx.ui_server.json_response(401, _envelope(secret, "", gen, "", "oturum yok"))
+    title: str = _json_str(v, "title")
+    body: str = _json_str(v, "body")
+    if not _plain(title) or len(title) == 0 or len(title) > 120 or not _plain(body) or len(body) == 0 or len(body) > 8000:
+        return nyx.ui_server.json_response(400, _envelope(secret, email, gen, "", "yazı gecersiz"))
+    attrs: Attributes = nyx.model.attributes()
+    nyx.model.set_str(attrs, "title", title)
+    nyx.model.set_str(attrs, "body", body)
+    nyx.model.set_int(attrs, "author_id", uid)
+    nyx.model.set_int(attrs, "created_ms", nox.time.now_ms())
+    id: int = nyx.orm.create(application, "posts", attrs)
+    if not _enqueue_mail(application, email, title, id):
+        return nyx.ui_server.json_response(500, _envelope(secret, email, gen, _posts_json(application), "posta kuyruga girmedi"))
+    return nyx.ui_server.json_response(200, _envelope(secret, email, gen, _posts_json(application), ""))
+
+def _delete_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    uid: int = _user_id()
+    secret: str = application.config.secret_key
+    email: str = _email_of(application, uid)
+    if uid <= 0:
+        return nyx.ui_server.json_response(401, _envelope(secret, "", gen, "", "oturum yok"))
+    idv: JsonValue = nox.json.get_or_null(v, "id")
+    if not nox.json.is_number(idv):
+        return nyx.ui_server.json_response(400, _envelope(secret, email, gen, "", "yazı gecersiz"))
+    id: int = nox.json.as_int(idv)
+    rec: Record | None = nyx.orm.find(application, "posts", id)
+    if rec == None:
+        return nyx.ui_server.json_response(404, _envelope(secret, email, gen, "", "yazi yok"))
+    if rec.get_int("author_id") != uid:
+        return nyx.ui_server.json_response(403, _envelope(secret, email, gen, "", "bu yazi senin degil"))
+    nyx.orm.destroy(application, "posts", id)
+    return nyx.ui_server.json_response(200, _envelope(secret, email, gen, _posts_json(application), ""))
+
+def _register_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    email: str = _json_str(v, "email")
+    password: str = _json_str(v, "password")
+    secret: str = application.config.secret_key
+    if len(email) == 0 or len(password) == 0:
+        return nyx.ui_server.json_response(400, _envelope(secret, "", gen, "", "gecersiz"))
+    try:
+        uid: int = nyx.accounts.register(application, email, password)
+        nyx.accounts.open_session(uid)
+        return nyx.ui_server.json_response(200, _envelope(secret, _email_of(application, uid), gen, "", ""))
+    except AuthEngineError as err:
+        return nyx.ui_server.json_response(422, _envelope(secret, "", gen, "", _auth_text(err.message)))
+
+def _feed_rpc(application: Application, v: JsonValue, gen: int) -> HttpResponse:
+    return nyx.ui_server.json_response(200, _envelope(application.config.secret_key, "", gen, _posts_json(application), ""))
+
+def _bind() -> None:
+    if nyx.ui_rpc_reg.is_frozen(_registry):
+        return
+    if len(_registry.ops) > 0:
+        nyx.ui_rpc_reg.freeze(_registry)
+        return
+    nyx.ui_rpc_reg.register(_registry, "session.register", 1, _register_rpc)
+    nyx.ui_rpc_reg.register(_registry, "session.login", 1, _login_rpc)
+    nyx.ui_rpc_reg.register(_registry, "session.logout", 1, _logout_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.feed", 0, _feed_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.list", 0, _list_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.create", 1, _create_rpc)
+    nyx.ui_rpc_reg.register(_registry, "posts.delete", 1, _delete_rpc)
+    nyx.ui_rpc_reg.freeze(_registry)
+
+def _rpc(application: Application, ctx: Context) -> HttpResponse:
+    secret: str = application.config.secret_key
+    if len(ctx.request.body) > 16384:
+        return nyx.ui_server.json_response(413, _envelope(secret, "", 0, "", "govde buyuk"))
+    try:
+        v: JsonValue = nox.json.parse(ctx.request.body)
+        op: str = _json_str(v, "op")
+        gen: int = _gen(v)
+        _bind()
+        hit: HttpResponse | None = nyx.ui_rpc_reg.dispatch(_registry, application, v, op, gen)
+        if hit != None:
+            return hit
+        return nyx.ui_server.json_response(404, _envelope(secret, "", gen, "", "kayitli degil"))
+    except JsonError:
+        return nyx.ui_server.json_response(400, _envelope(secret, "", 0, "", "json degil"))
+
+def install(application: Application) -> None:
+    nyx.accounts.ensure_schema(application)
+    _bind()
+    application.router.get("/", _home_route(application))
+    application.router.get("/yazi/:id", _jump_route(application))
+    application.router.get("/robots.txt", _robots_route(application))
+    application.router.get("/sitemap.xml", _sitemap_route(application))
+    nyx.ui_server.mount_get(application, "/ui/session", _session_route(application))
+    nyx.ui_server.mount_post(application, "/ui/rpc", _rpc_route(application))
+    nyx.ui_server.mount_get(application, "/ui/aura.wasm", _serve)
+    nyx.ui_server.mount_get(application, "/ui/styles/base.css", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/session.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/mount.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/protocol.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/reconciler.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/elements.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/sync.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/tree.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/cancel.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/upload.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/host.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/ui-worker.js", _serve)
+    nyx.ui_server.mount_get(application, "/ui/runtime/thread-host.js", _serve)
+
+def _home_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _home(application, ctx)
+    return handler
+
+def _jump_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _jump(application, ctx)
+    return handler
+
+def _robots_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _robots(application, ctx)
+    return handler
+
+def _sitemap_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _sitemap(application, ctx)
+    return handler
+
+def _session_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _session(application)
+    return handler
+
+def _rpc_route(application: Application) -> (Context) -> HttpResponse:
+    def handler(ctx: Context) -> HttpResponse:
+        return _rpc(application, ctx)
+    return handler
+
+def on_published(payload_json: str) -> None:
+    v: JsonValue = nox.json.parse(payload_json)
+    to: str = _json_str(v, "to")
+    title: str = _json_str(v, "title")
+    url: str = _json_str(v, "url")
+    cfg: Config = nyx.config.load()
+    frm: str = cfg.mail_from
+    if len(frm) == 0:
+        frm = "noreply@aura-social.net"
+    body: str = "Yazın Aura Social'da yayında.\n\n" + title + "\n" + url + "\n"
+    nyx.mailer.deliver(cfg, nyx.mailer.new_mail(to, frm, "Yayında: " + title, body))
+
+def work() -> None:
+    cfg: Config = nyx.config.load()
+    db: Connection = nyx.db.open(cfg.jobs_db_path)
+    nyx.job.ensure_schema(db)
+    registry: JobRegistry = JobRegistry()
+    registry.register("aura.published", on_published)
+    print("aura social worker")
+    nyx.job.work_forever(db, registry, 1000, 0)
+    db.close()
+
+def registry() -> JobRegistry:
+    out: JobRegistry = JobRegistry()
+    out.register("aura.published", on_published)
+    return out

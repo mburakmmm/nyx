@@ -38,8 +38,12 @@ nox.test.assert_eq_str(resp.body, "ok", "body")
 # health + ready
 h: HttpResponse = nyx.app.dispatch(application, HttpRequest("GET", "/health", "", {}, ""))
 nox.test.assert_eq_int(h.status, 200, "health")
+nox.test.assert_true(nox.strings.contains(h.body, "\"dialect\":\"sqlite\""), "health lehce")
+nox.test.assert_true(len(h.headers["X-Request-Id"]) > 0, "health istek kimligi")
 r: HttpResponse = nyx.app.dispatch(application, HttpRequest("GET", "/ready", "", {}, ""))
 nox.test.assert_eq_int(r.status, 200, "ready")
+nox.test.assert_true(nox.strings.contains(r.body, "\"status\":\"ready\""), "ready govde")
+nox.test.assert_true(nox.strings.contains(r.body, "\"dialect\":\"sqlite\""), "ready lehce")
 nox.test.assert_eq_str(application.dialect, "sqlite", "dialect")
 
 nyx.app.shutdown(application)
@@ -76,5 +80,48 @@ try:
     nox.test.assert_true(False, "postgres should raise")
 except DbError as e:
     nox.test.assert_true(nox.strings.contains(e.message, "open_postgres"), "postgres hint")
+
+cfg_obs: Config = nyx.config.defaults("test")
+cfg_obs.secret_key = "nyx-test-secret-change-me-32bytes!"
+cfg_obs.db_path = ":memory:"
+cfg_obs.jobs_db_path = ":memory:"
+cfg_obs.migrate_path = ""
+cfg_obs.auto_migrate = False
+cfg_obs.csrf_enabled = False
+cfg_obs.session_enabled = False
+cfg_obs.security_headers = False
+cfg_obs.log_requests = False
+cfg_obs.rate_limit_enabled = False
+cfg_obs.metrics_enabled = False
+cfg_obs.request_id = True
+obs: Application = nyx.app.boot(cfg_obs, setup)
+obs_resp: HttpResponse = nyx.app.dispatch(obs, HttpRequest("GET", "/", "", {}, ""))
+nox.test.assert_true(len(obs_resp.headers["X-Request-Id"]) > 0, "kimlik guvenlik basligindan bagimsiz")
+obs.db.close()
+down: HttpResponse = nyx.app.dispatch(obs, HttpRequest("GET", "/health", "", {}, ""))
+nox.test.assert_eq_int(down.status, 503, "kapali lehce health 503")
+nox.test.assert_true(nox.strings.contains(down.body, "\"dialect\":\"sqlite\""), "503 lehce")
+nyx.app.shutdown(obs)
+
+cfg_prod: Config = nyx.config.defaults("production")
+cfg_prod.secret_key = "k7Qm3pL9vR2xN8wT4yH6cF1bD5sA0uZe"
+cfg_prod.db_path = ":memory:"
+cfg_prod.jobs_db_path = ":memory:"
+cfg_prod.migrate_path = ""
+cfg_prod.auto_migrate = False
+cfg_prod.csrf_enabled = False
+cfg_prod.session_enabled = False
+cfg_prod.log_requests = False
+cfg_prod.log_json = False
+cfg_prod.request_id = False
+cfg_prod.rate_limit_enabled = False
+cfg_prod.metrics_enabled = False
+prod_app: Application = nyx.app.boot(cfg_prod, setup)
+nox.test.assert_true(prod_app.config.log_json, "uretim logu JSON")
+nox.test.assert_true(prod_app.config.log_requests, "uretim logu acik")
+nox.test.assert_true(prod_app.config.request_id, "uretim istek kimligi acik")
+prod_home: HttpResponse = nyx.app.dispatch(prod_app, HttpRequest("GET", "/", "", {}, ""))
+nox.test.assert_true(len(prod_home.headers["X-Request-Id"]) > 0, "uretim yanit kimligi")
+nyx.app.shutdown(prod_app)
 
 print("app_test ok")

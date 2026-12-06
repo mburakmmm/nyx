@@ -767,19 +767,24 @@ export class UiSession extends UiDriver {
 
   _armReloadWatch() {
     if (typeof document === "undefined" || this._reloadTimer) return;
-    // Uretimde yok: yalniz localhost / acik nyx-dev bayragi.
-    const host = typeof location !== "undefined" ? location.hostname : "";
+    // Yalniz gelistirme sayfasi. Localhost tek basina yetmez.
     const devFlag = document.documentElement && document.documentElement.dataset
       ? document.documentElement.dataset.nyxDev
       : "";
-    if (devFlag !== "1" && host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") return;
+    if (devFlag !== "1") return;
     const origin = this.pageOrigin || location.origin;
     let last = "";
     this._reloadTimer = setInterval(async () => {
       if (this.disposed) return;
       try {
         const response = await fetch(origin + "/ui/runtime/reload.json", { cache: "no-store" });
-        if (!response.ok) return;
+        if (!response.ok) {
+          if (response.status === 404 && this._reloadTimer) {
+            clearInterval(this._reloadTimer);
+            this._reloadTimer = 0;
+          }
+          return;
+        }
         const text = await response.text();
         if (last.length === 0) {
           last = text;

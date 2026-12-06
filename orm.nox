@@ -144,6 +144,31 @@ def destroy(application: Application, table: str, id: int) -> None:
         return
     _unsupported(application)
 
+def count(application: Application, table: str) -> int:
+    if application.dialect == "postgres":
+        return nyx.pg_model.count_rows(nyx.app.pg(application), table)
+    if application.dialect == "mysql":
+        return nyx.mysql_model.count_rows(nyx.app.mysql(application), table)
+    if application.dialect == "sqlite":
+        return nyx.model.count_rows(application.db, table)
+    _unsupported(application)
+    return 0
+
+def page(application: Application, table: str, order_col: str, desc: bool, limit: int, offset: int) -> list[Record]:
+    if application.dialect == "postgres":
+        return _from_rows(nyx.pg_model.page_rows(nyx.app.pg(application), table, order_col, desc, limit, offset))
+    if application.dialect == "mysql":
+        return _from_rows(nyx.mysql_model.page_rows(nyx.app.mysql(application), table, order_col, desc, limit, offset))
+    if application.dialect == "sqlite":
+        return nyx.model.page(application.db, table, order_col, desc, limit, offset)
+    _unsupported(application)
+    return []
+
+def soft_delete(application: Application, table: str, id: int, deleted_at_ms: int) -> None:
+    attrs: Attributes = nyx.model.attributes()
+    nyx.model.set_int(attrs, "deleted_at", deleted_at_ms)
+    update(application, table, id, attrs)
+
 def transaction(application: Application, fn: (Application) -> None) -> None:
     if application.dialect == "postgres":
         conn: PgConnection = nyx.app.pg(application)

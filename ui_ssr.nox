@@ -1,9 +1,13 @@
-# Wasm öncesi anlamlı HTML kabuğu. Tam hydration SSR değildir;
-# SEO / ilk boya için meta + iskelet üretir.
+# Wasm öncesi anlamlı HTML.
+# shell: yönetim paneli, arama motoruna kapalı.
+# document / article: kanonik adres, Open Graph, JSON-LD.
+# robots_txt ve sitemap_xml kamuya açık site içindir.
 
 import nox.fs
 import nox.json
 import nox.strings
+from nox.http import HttpResponse
+import nyx.response
 
 class SsrError(Exception):
     pass
@@ -47,7 +51,8 @@ def escape_js_string(value: str) -> str:
     i: int = 0
     while i < len(value):
         ch: str = value[i]
-        code: int = nox.strings.byte_at(value, i)
+        ch_bytes: int = nox.strings.byte_len(ch)
+        code: int = nox.strings.byte_at(ch, 0)
         if ch == "\\":
             out = out + "\\\\"
         elif ch == "\"":
@@ -66,7 +71,11 @@ def escape_js_string(value: str) -> str:
             out = out + "\\u003e"
         elif ch == "&":
             out = out + "\\u0026"
-        elif code < 32:
+        elif ch_bytes == 3 and code == 226 and nox.strings.byte_at(ch, 1) == 128 and nox.strings.byte_at(ch, 2) == 168:
+            out = out + "\\u2028"
+        elif ch_bytes == 3 and code == 226 and nox.strings.byte_at(ch, 1) == 128 and nox.strings.byte_at(ch, 2) == 169:
+            out = out + "\\u2029"
+        elif ch_bytes == 1 and (code < 32 or code == 127):
             out = out + "\\uFFFD"
         else:
             out = out + ch
@@ -94,10 +103,11 @@ def _safe_path(path: str, label: str) -> str:
     return path
 
 def _safe_lang(lang: str) -> str:
-    if len(lang) < 2 or len(lang) > 16:
+    n: int = nox.strings.byte_len(lang)
+    if n < 2 or n > 16:
         raise SsrError("lang gecersiz")
     i: int = 0
-    while i < len(lang):
+    while i < n:
         b: int = nox.strings.byte_at(lang, i)
         ok: bool = False
         if b >= 97 and b <= 122:
@@ -110,6 +120,20 @@ def _safe_lang(lang: str) -> str:
             raise SsrError("lang gecersiz")
         i = i + 1
     return lang
+
+def _boot_script(mod: str, wasm: str) -> str:
+    out: str = "<script type=\"module\">\n"
+    out = out + "    import { UiSession } from \"" + mod + "\";\n"
+    out = out + "    const root = document.getElementById(\"app\");\n"
+    out = out + "    const response = await fetch(\"" + wasm + "\");\n"
+    out = out + "    if (!response.ok) { root.textContent = \"wasm \" + response.status; }\n"
+    out = out + "    else {\n"
+    out = out + "      const compiled = await WebAssembly.compile(await response.arrayBuffer());\n"
+    out = out + "      const session = new UiSession(root, (err) => { root.textContent = String(err); }, location.origin);\n"
+    out = out + "      await session.start(compiled);\n"
+    out = out + "    }\n"
+    out = out + "  </script>"
+    return out
 
 def shell(
     title: str,
@@ -131,18 +155,19 @@ def shell_hydrate(
     wire: str
 ) -> str:
     t: str = escape_text(title)
-    d: str = escape_attr(description)
     wasm: str = escape_js_string(_safe_path(wasm_path, "wasm_path"))
     mod: str = escape_js_string(_safe_path(session_module, "session_module"))
-    mark: str = escape_text(body_mark)
+    shown: str = body_mark
+    if len(shown) == 0:
+        shown = "Yönetim paneli"
+    mark: str = escape_text(shown)
     loc: str = _safe_lang(lang)
+    # Yonetim paneli: ilk govde anlamli, arama motoruna acik degil.
     out: str = "<!DOCTYPE html>\n<html lang=\"" + escape_attr(loc) + "\">\n<head>\n"
     out = out + "  <meta charset=\"utf-8\">\n"
     out = out + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
     out = out + "  <title>" + t + "</title>\n"
-    out = out + "  <meta name=\"description\" content=\"" + d + "\">\n"
-    out = out + "  <meta property=\"og:title\" content=\"" + escape_attr(title) + "\">\n"
-    out = out + "  <meta property=\"og:description\" content=\"" + d + "\">\n"
+    out = out + "  <meta name=\"robots\" content=\"noindex, nofollow\">\n"
     out = out + "  <link rel=\"stylesheet\" href=\"/ui/styles/base.css\">\n"
     out = out + "</head>\n<body>\n"
     out = out + "  <noscript><p>" + mark + " — JavaScript gerekir.</p></noscript>\n"
@@ -157,12 +182,7 @@ def shell_hydrate(
         dumped: str = nox.json.dump_string(wire)
         dumped = nox.strings.replace(dumped, "<", "\\u003c")
         out = out + "  <script type=\"application/json\" id=\"nyx-ssr-wire\">" + dumped + "</script>\n"
-    out = out + "  <script type=\"module\">\n"
-    out = out + "    import { UiSession } from \"" + mod + "\";\n"
-    out = out + "    const root = document.getElementById(\"app\");\n"
-    out = out + "    const session = new UiSession(root, (err) => { root.textContent = String(err); }, location.origin);\n"
-    out = out + "    session.start(\"" + wasm + "\");\n"
-    out = out + "  </script>\n"
+    out = out + "  " + _boot_script(mod, wasm) + "\n"
     out = out + "</body>\n</html>\n"
     return out
 
@@ -173,3 +193,479 @@ def write_page(path: str, title: str, description: str, wasm_path: str, lang: st
 def write_page_hydrate(path: str, title: str, description: str, wasm_path: str, lang: str, wire: str) -> None:
     html: str = shell_hydrate(title, description, wasm_path, "/ui/runtime/session.js", title, lang, wire)
     nox.fs.write_string(path, html)
+
+class Alt:
+    lang: str
+    href: str
+
+    def __init__(self: Alt, lang: str, href: str) -> None:
+        self.lang = lang
+        self.href = href
+
+class Seo:
+    title: str
+    description: str
+    canonical: str
+    image: str
+    kind: str
+    body: str
+    index: bool
+    alts: list[Alt]
+
+    def __init__(
+        self: Seo,
+        title: str,
+        description: str,
+        canonical: str,
+        image: str,
+        kind: str,
+        body: str,
+        index: bool,
+        alts: list[Alt]
+    ) -> None:
+        self.title = title
+        self.description = description
+        self.canonical = canonical
+        self.image = image
+        self.kind = kind
+        self.body = body
+        self.index = index
+        self.alts = alts
+
+class MapUrl:
+    loc: str
+    lastmod: str
+
+    def __init__(self: MapUrl, loc: str, lastmod: str) -> None:
+        self.loc = loc
+        self.lastmod = lastmod
+
+def _control(value: str) -> bool:
+    i: int = 0
+    while i < len(value):
+        b: int = nox.strings.byte_at(value[i], 0)
+        if b < 32 or b == 127:
+            return True
+        i = i + 1
+    return False
+
+def _text_ok(value: str, label: str, lo: int, hi: int) -> str:
+    if _control(value):
+        raise SsrError(label + " gecersiz")
+    n: int = len(value)
+    if n < lo or n > hi:
+        raise SsrError(label + " gecersiz")
+    return value
+
+def _port_ok(port: str) -> bool:
+    if len(port) == 0 or len(port) > 5:
+        return False
+    i: int = 0
+    while i < len(port):
+        b: int = nox.strings.byte_at(port[i], 0)
+        if b < 48 or b > 57:
+            return False
+        i = i + 1
+    return True
+
+def _label_ok(label: str) -> bool:
+    n: int = len(label)
+    if n == 0 or n > 63:
+        return False
+    if nox.strings.starts_with(label, "-") or label[n - 1] == "-":
+        return False
+    i: int = 0
+    while i < n:
+        b: int = nox.strings.byte_at(label[i], 0)
+        ok: bool = False
+        if b >= 48 and b <= 57:
+            ok = True
+        if b >= 65 and b <= 90:
+            ok = True
+        if b >= 97 and b <= 122:
+            ok = True
+        if b == 45:
+            ok = True
+        if not ok:
+            return False
+        i = i + 1
+    return True
+
+def _dns_ok(name: str) -> bool:
+    if len(name) > 253 or not nox.strings.contains(name, "."):
+        return False
+    start: int = 0
+    i: int = 0
+    labels: int = 0
+    while i <= len(name):
+        boundary: bool = i == len(name)
+        if not boundary:
+            if name[i] == ".":
+                boundary = True
+        if boundary:
+            if i == start:
+                return False
+            if not _label_ok(name[start:i]):
+                return False
+            labels = labels + 1
+            start = i + 1
+        i = i + 1
+    return labels >= 2
+
+def _ipv6_ok(inner: str) -> bool:
+    if len(inner) < 2 or len(inner) > 39:
+        return False
+    if nox.strings.contains(inner, ":::"):
+        return False
+    if not nox.strings.contains(inner, ":"):
+        return False
+    i: int = 0
+    while i < len(inner):
+        b: int = nox.strings.byte_at(inner[i], 0)
+        ok: bool = False
+        if b >= 48 and b <= 57:
+            ok = True
+        if b >= 65 and b <= 70:
+            ok = True
+        if b >= 97 and b <= 102:
+            ok = True
+        if b == 58:
+            ok = True
+        if not ok:
+            return False
+        i = i + 1
+    return True
+
+def _host_ok(host: str) -> bool:
+    if len(host) == 0 or len(host) > 253:
+        return False
+    if nox.strings.starts_with(host, "["):
+        endb: int = nox.strings.index_of(host, "]")
+        if endb < 2:
+            return False
+        if not _ipv6_ok(host[1:endb]):
+            return False
+        rest: str = host[endb + 1:len(host)]
+        if len(rest) == 0:
+            return True
+        if not nox.strings.starts_with(rest, ":"):
+            return False
+        return _port_ok(rest[1:len(rest)])
+    name: str = host
+    colon: int = nox.strings.index_of(host, ":")
+    if colon >= 0:
+        name = host[0:colon]
+        if not _port_ok(host[colon + 1:len(host)]):
+            return False
+    if name == "localhost":
+        return True
+    return _dns_ok(name)
+
+def _abs_url(value: str, label: str) -> str:
+    if len(value) < 8 or len(value) > 2048 or _control(value):
+        raise SsrError(label + " gecersiz")
+    if nox.strings.contains(value, " ") or nox.strings.contains(value, "\\") or nox.strings.contains(value, "#") or nox.strings.contains(value, "\"") or nox.strings.contains(value, "'") or nox.strings.contains(value, "<") or nox.strings.contains(value, ">") or nox.strings.contains(value, "@"):
+        raise SsrError(label + " gecersiz")
+    lower: str = nox.strings.lower(value)
+    rest: str = ""
+    if nox.strings.starts_with(lower, "https://"):
+        rest = value[8:len(value)]
+    elif nox.strings.starts_with(lower, "http://"):
+        rest = value[7:len(value)]
+    else:
+        raise SsrError(label + " http(s) olmali")
+    if len(rest) == 0:
+        raise SsrError(label + " host yok")
+    slash: int = nox.strings.index_of(rest, "/")
+    query: int = nox.strings.index_of(rest, "?")
+    cut: int = len(rest)
+    if slash >= 0 and slash < cut:
+        cut = slash
+    if query >= 0 and query < cut:
+        cut = query
+    if not _host_ok(rest[0:cut]):
+        raise SsrError(label + " host gecersiz")
+    return value
+
+def _json_escape(value: str) -> str:
+    out: str = ""
+    i: int = 0
+    while i < len(value):
+        ch: str = value[i]
+        b: int = nox.strings.byte_at(ch, 0)
+        if ch == "\\":
+            out = out + "\\\\"
+        elif ch == "\"":
+            out = out + "\\\""
+        elif ch == "<":
+            out = out + "\\u003c"
+        elif ch == ">":
+            out = out + "\\u003e"
+        elif ch == "&":
+            out = out + "\\u0026"
+        elif b < 32 or b == 127:
+            out = out + "\\uFFFD"
+        else:
+            out = out + ch
+        i = i + 1
+    return out
+
+def _bcp47(lang: str) -> str:
+    return nox.strings.replace(lang, "_", "-")
+
+def _checked(seo: Seo, lang: str) -> str:
+    loc: str = _safe_lang(lang)
+    seo.title = _text_ok(seo.title, "baslik", 1, 120)
+    seo.body = _text_ok(seo.body, "govde", 1, 20000)
+    if seo.index:
+        seo.description = _text_ok(seo.description, "aciklama", 1, 300)
+        seo.canonical = _abs_url(seo.canonical, "kanonik")
+        if len(seo.image) > 0:
+            seo.image = _abs_url(seo.image, "gorsel")
+        if seo.kind != "website" and seo.kind != "article":
+            raise SsrError("tur gecersiz")
+        if len(seo.alts) > 32:
+            raise SsrError("dil baglantisi fazla")
+        i: int = 0
+        while i < len(seo.alts):
+            alt: Alt = seo.alts[i]
+            alt.lang = _safe_lang(alt.lang)
+            alt.href = _abs_url(alt.href, "dil adresi")
+            i = i + 1
+    else:
+        if len(seo.description) > 300 or _control(seo.description):
+            raise SsrError("aciklama gecersiz")
+    return loc
+
+def _article_html(seo: Seo) -> str:
+    out: str = "<main>\n    <article>\n      <h1>" + escape_text(seo.title) + "</h1>\n"
+    if len(seo.description) > 0:
+        out = out + "      <p>" + escape_text(seo.description) + "</p>\n"
+    out = out + "      <p>" + escape_text(seo.body) + "</p>\n"
+    out = out + "    </article>\n  </main>"
+    return out
+
+def _json_ld(seo: Seo, lang: str) -> str:
+    typ: str = "WebPage"
+    if seo.kind == "article":
+        typ = "Article"
+    out: str = "{\"@context\":\"https://schema.org\",\"@type\":\"" + typ + "\""
+    out = out + ",\"name\":\"" + _json_escape(seo.title) + "\""
+    out = out + ",\"description\":\"" + _json_escape(seo.description) + "\""
+    out = out + ",\"url\":\"" + _json_escape(seo.canonical) + "\""
+    out = out + ",\"inLanguage\":\"" + _json_escape(_bcp47(lang)) + "\""
+    if len(seo.image) > 0:
+        out = out + ",\"image\":\"" + _json_escape(seo.image) + "\""
+    out = out + "}"
+    return "<script type=\"application/ld+json\">" + out + "</script>"
+
+def head(seo: Seo, lang: str) -> str:
+    loc: str = _checked(seo, lang)
+    out: str = "  <meta charset=\"utf-8\">\n"
+    out = out + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    out = out + "  <title>" + escape_text(seo.title) + "</title>\n"
+    if seo.index:
+        out = out + "  <meta name=\"description\" content=\"" + escape_attr(seo.description) + "\">\n"
+        out = out + "  <link rel=\"canonical\" href=\"" + escape_attr(seo.canonical) + "\">\n"
+        out = out + "  <meta name=\"robots\" content=\"index, follow\">\n"
+        out = out + "  <meta property=\"og:title\" content=\"" + escape_attr(seo.title) + "\">\n"
+        out = out + "  <meta property=\"og:description\" content=\"" + escape_attr(seo.description) + "\">\n"
+        out = out + "  <meta property=\"og:url\" content=\"" + escape_attr(seo.canonical) + "\">\n"
+        out = out + "  <meta property=\"og:type\" content=\"" + seo.kind + "\">\n"
+        out = out + "  <meta property=\"og:locale\" content=\"" + escape_attr(nox.strings.replace(loc, "-", "_")) + "\">\n"
+        card: str = "summary"
+        if len(seo.image) > 0:
+            img: str = escape_attr(seo.image)
+            out = out + "  <meta property=\"og:image\" content=\"" + img + "\">\n"
+            out = out + "  <meta name=\"twitter:image\" content=\"" + img + "\">\n"
+            card = "summary_large_image"
+        out = out + "  <meta name=\"twitter:card\" content=\"" + card + "\">\n"
+        out = out + "  <meta name=\"twitter:title\" content=\"" + escape_attr(seo.title) + "\">\n"
+        out = out + "  <meta name=\"twitter:description\" content=\"" + escape_attr(seo.description) + "\">\n"
+        i: int = 0
+        while i < len(seo.alts):
+            alt: Alt = seo.alts[i]
+            out = out + "  <link rel=\"alternate\" hreflang=\"" + escape_attr(_bcp47(alt.lang)) + "\" href=\"" + escape_attr(alt.href) + "\">\n"
+            i = i + 1
+        out = out + "  " + _json_ld(seo, loc) + "\n"
+    else:
+        out = out + "  <meta name=\"robots\" content=\"noindex, nofollow\">\n"
+    return out
+
+def _wrap(seo: Seo, lang: str, inner: str) -> str:
+    loc: str = _safe_lang(lang)
+    out: str = "<!DOCTYPE html>\n<html lang=\"" + escape_attr(loc) + "\">\n<head>\n"
+    out = out + head(seo, loc)
+    out = out + "</head>\n<body>\n  " + inner + "\n</body>\n</html>\n"
+    return out
+
+def article(seo: Seo, lang: str) -> str:
+    _checked(seo, lang)
+    return _wrap(seo, lang, _article_html(seo))
+
+def document(
+    seo: Seo,
+    wasm_path: str,
+    session_module: str,
+    lang: str,
+    wire: str
+) -> str:
+    wasm: str = escape_js_string(_safe_path(wasm_path, "wasm_path"))
+    mod: str = escape_js_string(_safe_path(session_module, "session_module"))
+    _checked(seo, lang)
+    mark: str = "1"
+    if len(wire) == 0:
+        mark = "0"
+    inner: str = "<link rel=\"stylesheet\" href=\"/ui/styles/base.css\">\n  <div id=\"app\" data-nyx-ssr=\"1\" data-nyx-hydrate=\"" + mark + "\">\n    "
+    inner = inner + _article_html(seo) + "\n  </div>"
+    if len(wire) > 0:
+        dumped: str = nox.json.dump_string(wire)
+        dumped = nox.strings.replace(dumped, "<", "\\u003c")
+        inner = inner + "\n  <script type=\"application/json\" id=\"nyx-ssr-wire\">" + dumped + "</script>"
+    inner = inner + "\n  " + _boot_script(mod, wasm)
+    return _wrap(seo, lang, inner)
+
+def _html_response(body: str, robots: str) -> HttpResponse:
+    headers: dict[str, str] = {}
+    headers["Content-Type"] = "text/html; charset=utf-8"
+    headers["X-Robots-Tag"] = robots
+    return HttpResponse(200, body, headers)
+
+def article_response(seo: Seo, lang: str) -> HttpResponse:
+    robots: str = "noindex, nofollow"
+    if seo.index:
+        robots = "index, follow"
+    return _html_response(article(seo, lang), robots)
+
+def document_response(
+    seo: Seo,
+    wasm_path: str,
+    session_module: str,
+    lang: str,
+    wire: str
+) -> HttpResponse:
+    robots: str = "noindex, nofollow"
+    if seo.index:
+        robots = "index, follow"
+    return _html_response(document(seo, wasm_path, session_module, lang, wire), robots)
+
+def write_article(path: str, seo: Seo, lang: str) -> None:
+    nox.fs.write_string(path, article(seo, lang))
+
+def write_document(path: str, seo: Seo, wasm_path: str, lang: str, wire: str) -> None:
+    nox.fs.write_string(path, document(seo, wasm_path, "/ui/runtime/session.js", lang, wire))
+
+def _disallow_path(path: str) -> str:
+    if len(path) == 0 or len(path) > 200 or _control(path):
+        raise SsrError("yasak yol gecersiz")
+    if not nox.strings.starts_with(path, "/") or nox.strings.starts_with(path, "//"):
+        raise SsrError("yasak yol / ile baslamali")
+    if nox.strings.contains(path, "://") or nox.strings.contains(path, " ") or nox.strings.contains(path, "#") or nox.strings.contains(path, "?"):
+        raise SsrError("yasak yol gecersiz")
+    return path
+
+def robots_private() -> str:
+    return "User-agent: *\nDisallow: /\n"
+
+def robots_txt(sitemap_url: str, disallow: list[str]) -> str:
+    if len(disallow) > 100:
+        raise SsrError("yasak yol fazla")
+    out: str = "User-agent: *\nAllow: /\nDisallow: /ui/\n"
+    seen: dict[str, str] = {}
+    seen["/ui/"] = "1"
+    i: int = 0
+    while i < len(disallow):
+        path: str = _disallow_path(disallow[i])
+        if not (path in seen):
+            seen[path] = "1"
+            out = out + "Disallow: " + path + "\n"
+        i = i + 1
+    if len(sitemap_url) > 0:
+        out = out + "Sitemap: " + _abs_url(sitemap_url, "sitemap") + "\n"
+    return out
+
+def _lastmod(value: str) -> str:
+    if len(value) == 0:
+        return ""
+    if len(value) != 10:
+        raise SsrError("lastmod gecersiz")
+    i: int = 0
+    while i < 10:
+        ch: str = value[i]
+        if i == 4 or i == 7:
+            if ch != "-":
+                raise SsrError("lastmod gecersiz")
+        else:
+            b: int = nox.strings.byte_at(ch, 0)
+            if b < 48 or b > 57:
+                raise SsrError("lastmod gecersiz")
+        i = i + 1
+    month: int = (nox.strings.byte_at(value[5], 0) - 48) * 10 + (nox.strings.byte_at(value[6], 0) - 48)
+    day: int = (nox.strings.byte_at(value[8], 0) - 48) * 10 + (nox.strings.byte_at(value[9], 0) - 48)
+    if month < 1 or month > 12 or day < 1 or day > 31:
+        raise SsrError("lastmod gecersiz")
+    return value
+
+def sitemap_xml(urls: list[MapUrl]) -> str:
+    if len(urls) > 50000:
+        raise SsrError("site haritasi fazla")
+    out: str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    out = out + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+    seen: dict[str, str] = {}
+    i: int = 0
+    while i < len(urls):
+        entry: MapUrl = urls[i]
+        loc: str = _abs_url(entry.loc, "adres")
+        if loc in seen:
+            raise SsrError("adres yineleniyor")
+        seen[loc] = "1"
+        out = out + "  <url><loc>" + escape_text(loc) + "</loc>"
+        stamp: str = _lastmod(entry.lastmod)
+        if len(stamp) > 0:
+            out = out + "<lastmod>" + stamp + "</lastmod>"
+        out = out + "</url>\n"
+        i = i + 1
+    out = out + "</urlset>\n"
+    return out
+
+def robots_response(sitemap_url: str, disallow: list[str]) -> HttpResponse:
+    return nyx.response.text(200, robots_txt(sitemap_url, disallow))
+
+def robots_private_response() -> HttpResponse:
+    return nyx.response.text(200, robots_private())
+
+def sitemap_response(urls: list[MapUrl]) -> HttpResponse:
+    resp: HttpResponse = nyx.response.text(200, sitemap_xml(urls))
+    resp = nyx.response.with_header(resp, "Content-Type", "application/xml; charset=utf-8")
+    return nyx.response.with_header(resp, "X-Robots-Tag", "noindex, nofollow")
+
+def _error_open(title: str, heading: str) -> str:
+    _text_ok(title, "baslik", 1, 120)
+    _text_ok(heading, "baslik", 1, 200)
+    out: str = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n"
+    out = out + "  <meta charset=\"utf-8\">\n"
+    out = out + "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    out = out + "  <title>" + escape_text(title) + "</title>\n"
+    out = out + "  <meta name=\"robots\" content=\"noindex, nofollow\">\n"
+    out = out + "</head>\n<body>\n  <main>\n    <h1>" + escape_text(heading) + "</h1>\n"
+    return out
+
+def error_document(title: str, heading: str, message: str) -> str:
+    _text_ok(message, "govde", 1, 2000)
+    return _error_open(title, heading) + "    <p>" + escape_text(message) + "</p>\n  </main>\n</body>\n</html>\n"
+
+def error_document_list(title: str, heading: str, items: list[str]) -> str:
+    if len(items) > 100:
+        raise SsrError("hata listesi fazla")
+    out: str = _error_open(title, heading)
+    if len(items) == 0:
+        out = out + "    <p>" + escape_text(heading) + "</p>\n"
+    else:
+        out = out + "    <ul>\n"
+        i: int = 0
+        while i < len(items):
+            item: str = _text_ok(items[i], "hata", 1, 500)
+            out = out + "      <li>" + escape_text(item) + "</li>\n"
+            i = i + 1
+        out = out + "    </ul>\n"
+    return out + "  </main>\n</body>\n</html>\n"

@@ -25,6 +25,7 @@
 
 import nox.sqlite
 import nox.json
+import nox.signal
 import nox.time
 from nox.sqlite import Connection, SqliteError
 from nox.db import Statement
@@ -159,7 +160,7 @@ def enqueue(db: Connection, job_name: str, payload_json: str, run_at_ms: int) ->
     stmt.execute()
     return db.last_insert_rowid()
 
-def _job_json(id: int, job_name: str, payload_json: str, status: str, attempts: int, run_at_ms: int, fence: int) -> str:
+def _job_json(id: int, job_name: str, payload_json: str, status: str, attempts: int, run_at_ms: int, fence: int, last_error: str) -> str:
     return (
         "{\"id\":" + str(id) +
         ",\"job_name\":" + nox.json.dump_string(job_name) +
@@ -167,7 +168,8 @@ def _job_json(id: int, job_name: str, payload_json: str, status: str, attempts: 
         ",\"status\":" + nox.json.dump_string(status) +
         ",\"attempts\":" + str(attempts) +
         ",\"run_at_ms\":" + str(run_at_ms) +
-        ",\"fence\":" + str(fence) + "}"
+        ",\"fence\":" + str(fence) +
+        ",\"last_error\":" + nox.json.dump_string(last_error) + "}"
     )
 
 def _field(v: JsonValue, name: str) -> JsonValue:
@@ -218,7 +220,7 @@ def reserve(db: Connection) -> str | None:
         db.execute("COMMIT")
         if changed == 0:
             return None
-        return _job_json(id, job_name, payload, status_running(), attempts, run_at, fence)
+        return _job_json(id, job_name, payload, status_running(), attempts, run_at, fence, "")
     except SqliteError as e:
         db.execute("ROLLBACK")
         raise SqliteError(e.message)
@@ -412,7 +414,7 @@ def list_dead(db: Connection, limit: int) -> list[str]:
     if limit <= 0:
         raise JobError("limit must be positive")
     stmt: Statement = db.prepare(
-        "SELECT id, job_name, payload, attempts, run_at_ms, fence FROM jobs " +
+        "SELECT id, job_name, payload, attempts, run_at_ms, fence, last_error FROM jobs " +
         "WHERE status = ? ORDER BY updated_at_ms DESC LIMIT ?"
     )
     stmt.bind_str(0, status_failed())
@@ -422,7 +424,7 @@ def list_dead(db: Connection, limit: int) -> list[str]:
     i: int = 0
     while i < len(rows):
         r: Row = rows[i]
-        out.append(_job_json(r.get_int(0), r.get_str(1), r.get_str(2), status_failed(), r.get_int(3), r.get_int(4), r.get_int(5)))
+        out.append(_job_json(r.get_int(0), r.get_str(1), r.get_str(2), status_failed(), r.get_int(3), r.get_int(4), r.get_int(5), r.get_str(6)))
         i = i + 1
     return out
 
@@ -433,6 +435,37 @@ def count_dead(db: Connection) -> int:
     if len(rows) == 0:
         return 0
     return rows[0].get_int(0)
+
+# Tek bir olu (failed) isi yeniden kuyruga alir. Guncellenen satir sayisini (0 veya 1) doner.
+def retry_dead(db: Connection, id: int) -> int:
+    if id <= 0:
+        raise JobError("id must be positive")
+    now: int = nox.time.now_ms()
+    stmt: Statement = db.prepare(
+        "UPDATE jobs SET status = ?, attempts = 0, run_at_ms = ?, " +
+        "lease_until_ms = 0, last_error = '', updated_at_ms = ?, fence = fence + 1 " +
+        "WHERE id = ? AND status = ?"
+    )
+    stmt.bind_str(0, status_queued())
+    stmt.bind_int(1, now)
+    stmt.bind_int(2, now)
+    stmt.bind_int(3, id)
+    stmt.bind_str(4, status_failed())
+    return stmt.execute()
+
+# Tum olu (failed) isleri yeniden kuyruga alir. Guncellenen satir sayisini doner.
+def retry_all_dead(db: Connection) -> int:
+    now: int = nox.time.now_ms()
+    stmt: Statement = db.prepare(
+        "UPDATE jobs SET status = ?, attempts = 0, run_at_ms = ?, " +
+        "lease_until_ms = 0, last_error = '', updated_at_ms = ?, fence = fence + 1 " +
+        "WHERE status = ?"
+    )
+    stmt.bind_str(0, status_queued())
+    stmt.bind_int(1, now)
+    stmt.bind_int(2, now)
+    stmt.bind_str(3, status_failed())
+    return stmt.execute()
 
 class JobHandlerEntry:
     def __init__(self: JobHandlerEntry, name: str, handler: (str) -> None) -> None:
@@ -503,24 +536,39 @@ def _process_reserved(db: Connection, registry: JobRegistry, job_json: str) -> b
     _clear_active()
     return True
 
-# Re-queue jobs stuck in 'running' longer than 'stale_ms'.
-# Lease dolmus ve updated_at esigi gecmis satirlar bir kez queued olur; fence artar.
+# Lease dolmus ve updated_at esigi gecmis satir geri gelir. Her cokus bir
+# denemedir. max_attempts dolunca is olu olur ve list_dead onu gosterir.
+# Fence artar; eski worker complete yazamaz.
 def reclaim_stale(db: Connection, stale_ms: int) -> int:
     if stale_ms <= 0:
         raise JobError("stale_ms must be positive")
     now: int = nox.time.now_ms()
     cutoff: int = now - stale_ms
     stmt: Statement = db.prepare(
-        "UPDATE jobs SET status = ?, updated_at_ms = ?, last_error = ?, fence = fence + 1, lease_until_ms = 0 " +
+        "UPDATE jobs SET attempts = attempts + 1, " +
+        "status = CASE WHEN attempts + 1 >= ? THEN ? ELSE ? END, " +
+        "last_error = ?, updated_at_ms = ?, fence = fence + 1, lease_until_ms = 0, " +
+        "run_at_ms = CASE WHEN attempts + 1 >= ? THEN run_at_ms ELSE ? END " +
         "WHERE status = ? AND updated_at_ms <= ? AND lease_until_ms <= ?"
     )
-    stmt.bind_str(0, status_queued())
-    stmt.bind_int(1, now)
-    stmt.bind_str(2, "reclaimed: stale running")
-    stmt.bind_str(3, status_running())
-    stmt.bind_int(4, cutoff)
-    stmt.bind_int(5, now)
+    stmt.bind_int(0, max_attempts())
+    stmt.bind_str(1, status_failed())
+    stmt.bind_str(2, status_queued())
+    stmt.bind_str(3, "reclaimed: stale running")
+    stmt.bind_int(4, now)
+    stmt.bind_int(5, max_attempts())
+    stmt.bind_int(6, now)
+    stmt.bind_str(7, status_running())
+    stmt.bind_int(8, cutoff)
+    stmt.bind_int(9, now)
     return stmt.execute()
+
+def _stop_requested() -> bool:
+    if nox.signal.take(nox.signal.sigint()):
+        return True
+    if nox.signal.take(nox.signal.sigterm()):
+        return True
+    return False
 
 # Sirada bekleyen TEK bir isi alip ilgili handler'i cagirir. Is yoksa
 # False doner. Handler basariliysa 'complete', bilinen hatalarda 'fail'.
@@ -541,15 +589,23 @@ def work(db: Connection, registry: JobRegistry, max_jobs: int) -> int:
         processed = processed + 1
     return processed
 
+# HTTP sureci bu donguyu calistirmaz. Giris jobs/worker.nox, ayri noxc surecidir.
+# SIGINT/SIGTERM eldeki isi bitirir, yenisini almaz. Sert cokus lease dolunca
+# reclaim_stale ile isi geri verir.
 def work_forever(db: Connection, registry: JobRegistry, poll_interval_ms: int, max_iterations: int) -> None:
     ensure_schema(db)
+    nox.signal.install(nox.signal.sigint())
+    nox.signal.install(nox.signal.sigterm())
     iterations: int = 0
     running: bool = True
     while running:
-        reclaim_stale(db, 300000)
-        did: bool = process_one(db, registry)
-        if not did:
-            nox.time.sleep_ms(poll_interval_ms)
-        iterations = iterations + 1
-        if max_iterations > 0 and iterations >= max_iterations:
+        if _stop_requested():
             running = False
+        else:
+            reclaim_stale(db, 300000)
+            did: bool = process_one(db, registry)
+            if not did:
+                nox.time.sleep_ms(poll_interval_ms)
+            iterations = iterations + 1
+            if max_iterations > 0 and iterations >= max_iterations:
+                running = False

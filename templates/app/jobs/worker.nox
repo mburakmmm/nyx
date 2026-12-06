@@ -1,5 +1,8 @@
-# jobs/worker.nox - production worker loop.
+# jobs/worker.nox - production worker loop. This process is not the HTTP server.
 # Run: ./bin/nyx jobs work   OR   bin\nyx.cmd jobs work   OR   noxc run jobs/worker.nox
+# SIGINT/SIGTERM finishes the current job and stops. A hard crash keeps the
+# lease until it expires; the job then returns. The fifth crash is dead:
+# nyx jobs dead
 
 from nox.sqlite import Connection
 import nyx.config

@@ -1,0 +1,95 @@
+# Aura Social: Nyx UI kabuğu, hesap, yazı, posta kuyruğu.
+import nox.fs
+import nox.strings
+import nox.test
+import nyx.app
+import nyx.config
+import nyx.job
+import nyx.testing
+import nyx.ui_net
+import aura_social
+from nox.http import HttpRequest, HttpResponse
+from nyx.app import Application
+from nyx.config import Config
+
+def setup(application: Application) -> None:
+    aura_social.install(application)
+
+cfg: Config = nyx.config.defaults("test")
+cfg.secret_key = "aura-social-test-secret-32chars!"
+cfg.db_path = ":memory:"
+cfg.jobs_db_path = ":memory:"
+cfg.migrate_path = "examples/aura/db/migrate"
+cfg.auto_migrate = True
+cfg.csrf_enabled = True
+cfg.session_enabled = True
+cfg.session_store = "cookie"
+cfg.log_requests = False
+cfg.rate_limit_enabled = False
+cfg.metrics_enabled = False
+cfg.mail_delivery = "file"
+cfg.mail_from = "noreply@aura-social.net"
+application: Application = nyx.app.boot(cfg, setup)
+
+def cookie_of(resp: HttpResponse) -> str:
+    raw: str | None = nyx.testing.extract_set_cookie(resp)
+    if raw == None:
+        return ""
+    cut: int = nox.strings.index_of(raw, ";")
+    if cut < 0:
+        return raw
+    return raw[0:cut]
+
+def call(method: str, path: str, body: str, cookie: str, csrf: str) -> HttpResponse:
+    headers: dict[str, str] = {}
+    if len(cookie) > 0:
+        headers["Cookie"] = cookie
+    if len(csrf) > 0:
+        headers["X-CSRF-Token"] = csrf
+    if method == "POST":
+        headers["Content-Type"] = "application/json"
+    return nyx.app.dispatch(application, HttpRequest(method, path, body, headers, ""))
+
+home: HttpResponse = call("GET", "/", "", "", "")
+nox.test.assert_eq_int(home.status, 200, "anasayfa")
+nox.test.assert_true(nox.strings.contains(home.body, "/ui/aura.wasm"), "nyx ui wasm")
+nox.test.assert_true(nox.strings.contains(home.body, "Aura Social"), "kabuk")
+nox.test.assert_true(not nox.strings.contains(home.body, "aura.css"), "ayri css yok")
+wasm: HttpResponse = call("GET", "/ui/aura.wasm", "", "", "")
+nox.test.assert_eq_int(wasm.status, 200, "wasm dosyasi")
+cancel_js: HttpResponse = call("GET", "/ui/runtime/cancel.js", "", "", "")
+nox.test.assert_eq_int(cancel_js.status, 200, "cancel.js")
+upload_js: HttpResponse = call("GET", "/ui/runtime/upload.js", "", "", "")
+nox.test.assert_eq_int(upload_js.status, 200, "upload.js")
+tree_js: HttpResponse = call("GET", "/ui/runtime/tree.js", "", "", "")
+nox.test.assert_eq_int(tree_js.status, 200, "tree.js")
+
+opened: HttpResponse = call("GET", "/ui/session", "", "", "")
+cookie: str = cookie_of(opened)
+csrf: str = nyx.ui_net.csrf_of(opened.body)
+reg: HttpResponse = call("POST", "/ui/rpc", "{\"op\":\"session.register\",\"email\":\"ada@aura-social.net\",\"password\":\"password1\",\"generation\":1}", cookie, csrf)
+nox.test.assert_eq_int(reg.status, 200, "kayit")
+ada: str = cookie_of(reg)
+token: str = nyx.ui_net.csrf_of(reg.body)
+made: HttpResponse = call("POST", "/ui/rpc", "{\"op\":\"posts.create\",\"title\":\"Ilk not\",\"body\":\"Sakin bir paragraf.\",\"generation\":2}", ada, token)
+nox.test.assert_eq_int(made.status, 200, "yazi")
+nox.test.assert_true(nyx.ui_net.has_posts(made.body), "liste")
+done: int = nyx.job.work(application.jobs_db, aura_social.registry(), 5)
+nox.test.assert_true(done >= 1, "posta isi")
+found: int = 0
+if nox.fs.is_dir("tmp/mail"):
+    names: list[str] = nox.fs.read_dir("tmp/mail")
+    i: int = 0
+    while i < len(names):
+        text: str = nox.fs.read_to_string("tmp/mail/" + names[i])
+        if nox.strings.contains(text, "Ilk not"):
+            found = 1
+        i = i + 1
+nox.test.assert_eq_int(found, 1, "posta dosyasi")
+page: HttpResponse = call("GET", "/?r=yazi_1", "", ada, "")
+nox.test.assert_true(nox.strings.contains(page.body, "Ilk not"), "yazi kabugu")
+nox.test.assert_true(nox.strings.contains(page.body, "og:type"), "seo")
+jump: HttpResponse = call("GET", "/yazi/1", "", "", "")
+nox.test.assert_eq_int(jump.status, 302, "paylasim")
+nyx.app.shutdown(application)
+print("aura_test ok")

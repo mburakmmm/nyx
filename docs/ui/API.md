@@ -161,13 +161,23 @@ RPC kayıt defteri: `nyx.ui_rpc_reg`. `install` / `install_core` registry’yi `
 
 Dosya yükleme: ≤64 KiB tek `files.upload`; chunked: UUID+offset+CAS, commit `state=committing`, gerçek içerik SHA-256, FS/DB onarım. İndirme: `GET /ui/download?id=N`.
 
-Köprü: `/ui/runtime/`. Derleme: `nyx ui build|dev [serve]` (yalnız başarılı rebuild `reload.json`; poll localhost). SSR: `shell_hydrate` — JSON wire + `\u003c` script kaçışı.
+Köprü: `/ui/runtime/`. Derleme: `nyx ui build|dev [serve]` (yalnız başarılı rebuild `reload.json`; poll `data-nyx-dev="1"`). SSR: `shell_hydrate` yönetim paneli, `noindex`. JSON wire `\u003c` kaçışı.
 
 `virtual_list(total, window_start, window_size, row_height, event, key)` — host `scroll <event> <offset>` gönderir.
 
 Tema: `theme` tone `forest|slate|ink|sand|rose`. `theme_tokens(radius, font, motion, space)`.
 
 Kurulum: `nyx.ui_rpc.install(application)` veya üretim için `install_core`.
+
+## Arama
+
+`shell` / `shell_hydrate` yönetim kabuğudur: `noindex, nofollow`, Open Graph yok. Boş gövde `Yönetim paneli` olur.
+
+Kamuya açık sayfa `Seo` ister: başlık (1–120), açıklama (1–300), `http`/`https` kanonik adres, gövde (1–20000), tür `website` veya `article`. İsteğe görsel ve en fazla 32 `Alt` (hreflang). `document` wasm kabuğudur; `article` sunucu sayfasıdır. İkisi de `h1`, açıklama, gövde, canonical, Open Graph, Twitter ve JSON-LD basar. `index` false ise yalnız `noindex` kalır. `X-Robots-Tag` yanıtta aynı değeri taşır.
+
+`robots_txt` `/ui/` yolunu kapatır ve site haritasını yazar. `robots_private` tüm siteyi kapatır. `sitemap_xml` en fazla 50_000 adres, `YYYY-MM-DD` lastmod, yinelenen adres reddi. Adreslerde kullanıcı bilgisi, parça (`#`) ve `javascript:` yoktur.
+
+HTML hata sayfaları `noindex` ve `X-Robots-Tag` taşır.
 
 ## Hata türü
 

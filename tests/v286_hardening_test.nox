@@ -1,0 +1,192 @@
+# v286 sertlestirme testleri:
+# - UTF-8 byte_len / byte_at guvenlik duzeltmeleri (mailer, cookie, storage, ui_ssr)
+# - nyx.orm count / page / soft_delete
+# - nyx.accounts change_password / unlock / logout_current / logout_all
+
+import nox.fs
+import nox.json
+import nox.strings
+import nox.test
+import nox.uuid
+from nox.db import Row
+from nox.http import HttpResponse
+from nox.router import Context
+import nyx.accounts
+import nyx.app
+import nyx.auth_engine
+import nyx.config
+import nyx.cookie
+import nyx.ctrl
+import nyx.mailer
+import nyx.model
+import nyx.orm
+import nyx.runtime
+import nyx.session_store
+import nyx.storage
+import nyx.testing
+import nyx.ui_ssr
+from nyx.app import Application
+from nyx.auth_engine import AuthEngineError
+from nyx.config import Config
+from nyx.cookie import CookieError
+from nyx.mailer import Mail, MailerError
+from nyx.model import Attributes, ModelError, Record
+from nyx.storage import StorageError
+
+# 1) Mailer: cok baytli UTF-8 sonrasinda CRLF header injection engellenir
+mail_cfg: Config = nyx.config.defaults("test")
+mail_cfg.mail_delivery = "file"
+bad_subject: str = "şşşşşşşşşş\r\nBcc: evil@example.com"
+mail_rejected: int = 0
+try:
+    bad_mail: Mail = nyx.mailer.new_mail("user@example.com", "from@example.com", bad_subject, "merhaba")
+    nyx.mailer.deliver(mail_cfg, bad_mail)
+except MailerError:
+    mail_rejected = 1
+nox.test.assert_eq_int(mail_rejected, 1, "mailer UTF-8 sonrasi CRLF reddedilir")
+
+# 2) Cookie: cok baytli UTF-8 sonrasinda ; / CRLF injection engellenir
+cookie_rejected: int = 0
+try:
+    nyx.cookie.serialize("sid", "şşşşş;Admin=1", "/", 60, True, "Lax", False)
+except CookieError:
+    cookie_rejected = 1
+nox.test.assert_eq_int(cookie_rejected, 1, "cookie UTF-8 sonrasi noktali virgul reddedilir")
+
+# 3) Storage: byte_len kota, UTF-8 dosya adi ve finalize_appended
+sroot: str = nyx.testing.scratch("nyx_v286_store_" + nox.uuid.uuid4())
+nox.fs.create_dir_all(sroot)
+utf8_body: str = "şşş"
+nox.test.assert_eq_int(len(utf8_body), 3, "3 kod noktasi")
+nox.test.assert_eq_int(nox.strings.byte_len(utf8_body), 6, "6 bayt")
+
+quota_hit: int = 0
+try:
+    nyx.storage.store(sroot, "not.txt", utf8_body, "ada", 4)
+except StorageError:
+    quota_hit = 1
+nox.test.assert_eq_int(quota_hit, 1, "storage kota bayt bazinda reddeder")
+
+skey: str = nyx.storage.store(sroot, "rapor_şubat.txt", utf8_body, "ada", 6)
+nox.test.assert_true(nox.strings.ends_with(skey, "/rapor_şubat.txt"), "UTF-8 dosya adi korunur")
+nox.test.assert_eq_str(nyx.storage.read(sroot, skey), utf8_body, "UTF-8 icerik okunur")
+
+# Chunked append + finalize_appended cok baytli icerikle calisir
+pair: list[str] = nyx.storage.open_for_append(sroot, "parca_ğ.txt", "ada", 64)
+akey: str = pair[0]
+apath: str = pair[1]
+nox.fs.write_string(apath, "Merhaba dünya")
+ab_len: int = nox.strings.byte_len("Merhaba dünya")
+nyx.storage.finalize_appended(sroot, akey, "parca_ğ.txt", ab_len, "text/plain", "ada", 64)
+meta_raw: str = nox.fs.read_to_string(apath + ".meta.json")
+meta_v: JsonValue = nox.json.parse(meta_raw)
+nox.test.assert_eq_int(nox.json.as_int(nox.json.get_or_null(meta_v, "size")), ab_len, "meta size bayt uzunlugu")
+
+# 4) SSR escape_js_string: UTF-8 + kontrol karakteri + U+2028/U+2029
+ctrl_char: str = nox.strings.char_from_byte(7)
+ls_char: str = nox.strings.char_from_byte(226) + nox.strings.char_from_byte(128) + nox.strings.char_from_byte(168)
+ps_char: str = nox.strings.char_from_byte(226) + nox.strings.char_from_byte(128) + nox.strings.char_from_byte(169)
+js_in: str = "Türkçe şğü" + ctrl_char + ls_char + ps_char
+js_out: str = nyx.ui_ssr.escape_js_string(js_in)
+nox.test.assert_true(nox.strings.contains(js_out, "Türkçe şğü"), "Turkce karakterler korunur")
+nox.test.assert_true(nox.strings.contains(js_out, "\\uFFFD"), "UTF-8 sonrasi kontrol karakteri kacislanir")
+nox.test.assert_true(nox.strings.contains(js_out, "\\u2028"), "U+2028 kacislanir")
+nox.test.assert_true(nox.strings.contains(js_out, "\\u2029"), "U+2029 kacislanir")
+
+# 5) ORM: count, page (ASC/DESC), soft_delete + gecersiz girdi reddi
+def setup(application: Application) -> None:
+    def ok(ctx: Context) -> HttpResponse:
+        return nyx.ctrl.text(200, "ok")
+    application.router.get("/", ok)
+
+cfg: Config = nyx.config.defaults("test")
+cfg.secret_key = "nyx-test-secret-change-me-32bytes!"
+cfg.db_path = ":memory:"
+cfg.migrate_path = ""
+cfg.auto_migrate = False
+cfg.csrf_enabled = False
+cfg.session_enabled = True
+cfg.session_store = "db"
+cfg.log_requests = False
+cfg.rate_limit_enabled = False
+cfg.metrics_enabled = False
+cfg.jobs_db_path = ":memory:"
+app: Application = nyx.app.boot(cfg, setup)
+
+app.db.execute("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, deleted_at INTEGER NOT NULL DEFAULT 0)")
+i: int = 1
+while i <= 5:
+    a: Attributes = nyx.model.attributes()
+    nyx.model.set_str(a, "name", "item-" + str(i))
+    nyx.orm.create(app, "items", a)
+    i = i + 1
+
+nox.test.assert_eq_int(nyx.orm.count(app, "items"), 5, "orm.count")
+p1: list[Record] = nyx.orm.page(app, "items", "id", True, 2, 0)
+nox.test.assert_eq_int(len(p1), 2, "desc sayfa 1 uzunluk")
+nox.test.assert_eq_str(p1[0].get("name"), "item-5", "desc ilk kayit")
+nox.test.assert_eq_str(p1[1].get("name"), "item-4", "desc ikinci kayit")
+
+p2: list[Record] = nyx.orm.page(app, "items", "id", False, 2, 2)
+nox.test.assert_eq_int(len(p2), 2, "asc sayfa 2 uzunluk")
+nox.test.assert_eq_str(p2[0].get("name"), "item-3", "asc offset 2")
+
+bad_page: int = 0
+try:
+    nyx.orm.page(app, "items", "id; DROP TABLE items", True, 2, 0)
+except ModelError:
+    bad_page = 1
+nox.test.assert_eq_int(bad_page, 1, "gecersiz order_col reddedilir")
+
+nyx.orm.soft_delete(app, "items", 1, 1700000000000)
+sd_rec: Record | None = nyx.orm.find(app, "items", 1)
+nox.test.assert_true(sd_rec != None, "soft_delete satiri korur")
+if sd_rec != None:
+    nox.test.assert_eq_int(sd_rec.get_int("deleted_at"), 1700000000000, "deleted_at yazildi")
+
+# 6) Accounts: change_password, unlock, logout_current vs logout_all
+nyx.accounts.ensure_schema(app)
+uid: int = nyx.accounts.register(app, "harden@example.com", "old-pass-1")
+
+wrong_cur: int = 0
+try:
+    nyx.accounts.change_password(app, uid, "wrong-pass", "new-pass-2")
+except AuthEngineError:
+    wrong_cur = 1
+nox.test.assert_eq_int(wrong_cur, 1, "yanlis mevcut parola reddedilir")
+
+nyx.accounts.change_password(app, uid, "old-pass-1", "new-pass-2")
+nox.test.assert_eq_int(nyx.accounts.authenticate(app, "harden@example.com", "new-pass-2"), uid, "yeni parola ile giris")
+
+# 5 yanlis deneme ile kilitle, sonra unlock ile ac
+miss: int = 0
+while miss < 5:
+    try:
+        nyx.accounts.authenticate(app, "harden@example.com", "bad-attempt")
+    except AuthEngineError:
+        miss = miss + 1
+locked_err: int = 0
+try:
+    nyx.accounts.authenticate(app, "harden@example.com", "new-pass-2")
+except AuthEngineError:
+    locked_err = 1
+nox.test.assert_eq_int(locked_err, 1, "hesap kilitli")
+
+nyx.accounts.unlock(app, "harden@example.com")
+nox.test.assert_eq_int(nyx.accounts.authenticate(app, "harden@example.com", "new-pass-2"), uid, "unlock sonrasi giris")
+
+# logout_current diger cihaz oturumlarini korur; logout_all hepsini siler
+nyx.accounts.open_session(uid)
+nyx.session_store.create_sid(app.db, nyx.auth_engine.session_data_for_user(uid), 3600, uid)
+nyx.session_store.create_sid(app.db, nyx.auth_engine.session_data_for_user(uid), 3600, uid)
+nyx.accounts.logout_current(app)
+nox.test.assert_true(not nyx.runtime.signed_in(), "mevcut oturum kapandi")
+kept: list[Row] = app.db.query("SELECT COUNT(*) FROM nyx_sessions WHERE user_id = " + str(uid))
+nox.test.assert_eq_int(kept[0].get_int(0), 2, "diger cihaz oturumlari durur")
+
+nyx.accounts.logout_all(app, uid)
+gone: list[Row] = app.db.query("SELECT COUNT(*) FROM nyx_sessions WHERE user_id = " + str(uid))
+nox.test.assert_eq_int(gone[0].get_int(0), 0, "logout_all tum oturumlari siler")
+
+nyx.app.shutdown(app)
+print("v286_hardening_test ok")
