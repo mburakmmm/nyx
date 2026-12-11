@@ -1,0 +1,13 @@
+# `noxc run` / `noxc test` yedeği. `noxc build` aynı modülü nox.json sürümü,
+# ana makine ve ABI ile .nox-build/gen altına üretir ve bu dosyadan önce okur.
+
+def version() -> str:
+    return "0.32.0"
+
+
+def target() -> str:
+    return ""
+
+
+def abi_hash() -> str:
+    return ""

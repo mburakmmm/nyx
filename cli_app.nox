@@ -14,7 +14,7 @@ import nox.uuid
 from nox.fs import FileMetadata, FileReader, FsError
 from nox.os import OsError
 from nox.http import HttpResponse
-from nox.process import ProcessError
+from nox.process import Process, ProcessError
 from nox.sqlite import Connection
 
 import nyx.cli_gen
@@ -22,6 +22,7 @@ import nyx.config
 import nyx.db
 import nyx.job
 import nyx.ui
+import nyx_build_info
 from nyx.cli_gen import CliGenError
 from nyx.config import Config
 
@@ -43,7 +44,7 @@ def read_version() -> str:
         text: str = nox.strings.trim(nox.fs.read_to_string(path))
         if len(text) > 0:
             return text
-    return "0.31.0"
+    return nyx_build_info.version()
 
 def templates_root() -> str:
     root: str = ""
@@ -160,8 +161,45 @@ def run_noxc(script: str) -> int:
         print(out.stderr)
     return out.status
 
-def _sh_quote(value: str) -> str:
-    return "'" + nox.strings.replace(value, "'", "'\\''") + "'"
+class _StreamBuf:
+    def __init__(self: _StreamBuf) -> None:
+        self.text = ""
+        self.done = 0
+
+async def _drain_stream(proc: Process, which: int, buf: _StreamBuf) -> None:
+    running: bool = True
+    while running:
+        chunk: str = ""
+        if which == 1:
+            chunk = proc.read_stdout(65536)
+        else:
+            chunk = proc.read_stderr(65536)
+        if nox.strings.byte_len(chunk) == 0:
+            running = False
+        else:
+            buf.text = buf.text + chunk
+    buf.done = 1
+
+def _wait_drains(out_buf: _StreamBuf, err_buf: _StreamBuf) -> None:
+    spins: int = 0
+    while (out_buf.done == 0 or err_buf.done == 0) and spins < 200:
+        nox.time.sleep_ms(10)
+        spins = spins + 1
+
+# launch NUL iceren ciktiyi ProcessError yapmaz. Iki akis ayri fiberde okunur.
+def _launch_command(cmd: nox.process.Command) -> int:
+    proc: Process = cmd.launch()
+    out_buf: _StreamBuf = _StreamBuf()
+    err_buf: _StreamBuf = _StreamBuf()
+    spawn _drain_stream(proc, 1, out_buf)
+    spawn _drain_stream(proc, 2, err_buf)
+    code: int = proc.wait()
+    _wait_drains(out_buf, err_buf)
+    if len(out_buf.text) > 0:
+        print(out_buf.text)
+    if len(err_buf.text) > 0:
+        print(err_buf.text)
+    return code
 
 def _wasm_out(page: str, out_override: str) -> str:
     if len(out_override) > 0:
@@ -182,21 +220,24 @@ def cmd_ui_build(page: str, out_override: str) -> int:
         return 1
     out_path: str = _wasm_out(page, out_override)
     _ensure_parent_dir(out_path)
-    # noxc build çıktısında NUL olursa process.Command ProcessError verir; sh üzerinden koş.
-    script: str = "noxc build --target wasm32-freestanding --asyncify " + _sh_quote(page) + " -o " + _sh_quote(out_path)
     try:
-        out: nox.process.Output = nox.process.Command("sh").arg("-c").arg(script).run()
-        if len(out.stdout) > 0:
-            print(out.stdout)
-        if len(out.stderr) > 0:
-            print(out.stderr)
-        if out.status == 0:
+        status: int = _launch_command(
+            nox.process.Command("noxc")
+            .arg("build")
+            .arg("--target")
+            .arg("wasm32-freestanding")
+            .arg("--asyncify")
+            .arg(page)
+            .arg("-o")
+            .arg(out_path)
+        )
+        if status == 0:
             size: int = 0
             if nox.fs.is_file(out_path):
                 size = nox.fs.metadata(out_path).size
             kib: int = (size + 1023) // 1024
             print("wrote " + out_path + " (" + str(size) + " B / " + str(kib) + " KiB)")
-        return out.status
+        return status
     except ProcessError as e:
         print(e.message)
         return 1
@@ -496,20 +537,37 @@ def _wait_ui_dev_ready(port: int) -> None:
         i = i + 1
     print("serve henuz yanit vermedi")
 
+async def _append_dev_log(proc: Process, which: int, log_path: str, buf: _StreamBuf) -> None:
+    running: bool = True
+    while running:
+        chunk: str = ""
+        if which == 1:
+            chunk = proc.read_stdout(4096)
+        else:
+            chunk = proc.read_stderr(4096)
+        if nox.strings.byte_len(chunk) == 0:
+            running = False
+        else:
+            nox.fs.append_string(log_path, chunk)
+    buf.done = 1
+
 async def _ui_dev_server_fiber(server_entry: str, port: int, log_path: str) -> None:
     try:
-        out: nox.process.Output = (
+        proc: Process = (
             nox.process.Command("noxc")
             .env("NYX_PORT", str(port))
             .env("NYX_ENV", "development")
             .arg("run")
             .arg(server_entry)
-            .run()
+            .launch()
         )
-        body: str = out.stdout
-        if len(out.stderr) > 0:
-            body = body + "\n" + out.stderr
-        nox.fs.write_string(log_path, body)
+        nox.fs.write_string(log_path, "")
+        out_buf: _StreamBuf = _StreamBuf()
+        err_buf: _StreamBuf = _StreamBuf()
+        spawn _append_dev_log(proc, 1, log_path, out_buf)
+        spawn _append_dev_log(proc, 2, log_path, err_buf)
+        proc.wait()
+        _wait_drains(out_buf, err_buf)
     except ProcessError as e:
         nox.fs.write_string(log_path, e.message)
 

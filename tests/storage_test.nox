@@ -128,7 +128,7 @@ try:
     nyx.storage.store(root, "a.txt", "x", "ada", nyx.storage.byte_cap() + 1)
 except StorageError:
     over_cap = True
-nox.test.assert_true(over_cap, "8 MiB tavan")
+nox.test.assert_true(over_cap, "kota tavani")
 
 meta: str = nyx.storage.metadata_json(root, nyx.storage.store(root, "owned.txt", "aa", "ada", 16))
 nox.test.assert_true(nox.strings.contains(meta, "\"owner\":\"ada\""), "meta sahip")

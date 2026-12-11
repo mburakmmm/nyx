@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için Rails kapsamlı, batteries-included web framework.**  
 Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…). Ergonomi hâlâ yaklaşıyor — aşağıdaki typed API’leri tercih edin.
 
-**Sürüm:** 0.31.0 · **Lisans:** MIT · **Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Sürüm:** 0.32.0 · **Lisans:** MIT · **Nox ≥ 2.9.0** (CI **2.9.0**)  
 İç importlar paket adı `nyx` (Nox ≥ 1.12.1: tüketicinin `requires[].alias`ı farklı olabilir).
 
 ---
@@ -24,7 +24,7 @@ Kapsam Rails’in problem alanlarına denk (lifecycle, model, güvenlik, jobs…
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.31.0"
+      "ref": "v0.32.0"
     }
   ]
 }
@@ -36,8 +36,10 @@ noxc fetch && noxc run main.nox
 
 ### Yerel geliştirme
 
+Nox ≥ 2.8.2 yol bağımlılığını çalışma ağacından yükler. Getirme, önbellek ve kilit kaydı yoktur.
+
 ```json
-{ "alias": "nyx", "repo": "/absolute/path/to/nyx", "ref": "master" }
+{ "alias": "nyx", "path": "../nyx" }
 ```
 
 ---
@@ -169,6 +171,12 @@ Argv ayrıştırması Rune `Command` / `CliApp`. Dosya üretimi Nox. Windows’t
 ---
 
 ## Sürüm notları
+
+### 0.32.0 — Nox 2.9.0
+- **Nox ≥ 2.9.0**. HTTP/3 kapalı kalır.
+- Depolama özeti `sha256_file` ile akar; parça onarımı `fs.truncate` kullanır. Yerel tavan 64 MiB.
+- `nyx ui build` ve `nyx ui dev serve` `process.launch` kullanır. Derleme çıktısındaki NUL süreci düşürmez. Geliştirme sunucusunun logu süreç çalışırken yazılır; izleyici durunca çocuk süreç de durur.
+- Manifest `version`, `repository`, `description`, `license`, `tags` ve `publish.ref` (`v{version}`) taşır. Depodaki uygulamalar Nyx'i `"path"` ile çalışma ağacından alır; kilitli commit değildir. `noxc build` CLI'yi `nox-out/bin/nyx` altına kurar ve sürümü `nyx_build_info` içine yazar.
 
 ### 0.31.0 — Nox 2.2.113 (beta)
 - Üretim kapısı (Faz 1–7): SQLite/Postgres/MySQL üzerinde `nyx.accounts` (`register`, `authenticate`, `reset`, `change_password`, `unlock`, `logout_current`, `logout_all`), `nyx.orm` (`count`, `page`, `soft_delete`), SQL tarayıcılı migration veri kaybı koruması (`refuse_data_loss`), çökme dayanıklı iş kuyruğu (`reclaim_stale` + `retry_dead`/`retry_all_dead`), depolama sahip+kota+8 MiB tavanı, kamuya açık SEO (`nyx.ui_ssr` `document`/`article`/`robots_txt`/`sitemap_xml`), üretim JSON logu + `X-Request-Id`.

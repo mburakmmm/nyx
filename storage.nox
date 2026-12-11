@@ -22,16 +22,17 @@ import nyx.config
 from nox.http import HttpResponse, HttpError, HttpTimeoutError
 from nox.os import OsError
 from nox.path import PathError
+from nox.crypto import CryptoError
 from nox.fs import FsError, FileMetadata
 from nox.process import ProcessError, Command, Output
 
 class StorageError(Exception):
     pass
 
-# Yerel checksum dosyayi tek seferde okur. Artimli hash gelene kadar tavan budur.
-# docs/NOX_ISTEK.md
+# Diskteki dosyanin ozeti nox.crypto.sha256_file ile parca parca alinir (Nox >= 2.9.0).
+# Bu tavan bellek siniri degil, sahip basina kota tavanidir.
 def byte_cap() -> int:
-    return 8388608
+    return 67108864
 
 def _require_root(root: str) -> None:
     if len(root) == 0:
@@ -299,18 +300,27 @@ def _validate_key(key: str) -> None:
     if nox.path.is_absolute(key):
         raise StorageError("gecersiz depolama anahtari (mutlak yol olamaz): " + key)
 
-def _write_meta(key: str, safe_name: str, content_str: str, content_type: str, full: str, owner: str) -> None:
-    checksum: str = nox.crypto.sha256(content_str)
+def _write_meta_at(key: str, safe_name: str, full: str, size: int, checksum: str, content_type: str, owner: str) -> None:
     meta: str = (
         "{\"key\":" + nox.json.dump_string(key) +
         ",\"filename\":" + nox.json.dump_string(safe_name) +
         ",\"owner\":" + nox.json.dump_string(owner) +
         ",\"checksum\":" + nox.json.dump_string(checksum) +
-        ",\"size\":" + str(nox.strings.byte_len(content_str)) +
+        ",\"size\":" + str(size) +
         ",\"content_type\":" + nox.json.dump_string(content_type) +
         ",\"created_at_ms\":" + str(nox.time.now_ms()) + "}"
     )
     nox.fs.write_string_atomic(_meta_path(full), meta)
+
+def _write_meta(key: str, safe_name: str, content_str: str, content_type: str, full: str, owner: str) -> None:
+    _write_meta_at(key, safe_name, full, nox.strings.byte_len(content_str), nox.crypto.sha256(content_str), content_type, owner)
+
+def _write_meta_file(key: str, safe_name: str, content_type: str, full: str, owner: str) -> None:
+    try:
+        checksum: str = nox.crypto.sha256_file(full)
+    except CryptoError as e:
+        raise StorageError("checksum alinamadi: " + e.message)
+    _write_meta_at(key, safe_name, full, nox.fs.metadata(full).size, checksum, content_type, owner)
 
 # 'content_str'i 'root' altinda RASTGELE (uuid4) bir alt dizine yazar ve
 # opak bir 'key' ("<uuid>/<dosya_adi>") doner. Yaninda sha256 checksum +
@@ -372,10 +382,7 @@ def finalize_appended(root: str, key: str, filename: str, size: int, content_typ
     if meta_size.size != size:
         raise StorageError("boyut uyusmuyor")
     safe_name: str = _sanitize_filename(filename)
-    content: str = nox.fs.read_to_string(full)
-    if nox.strings.byte_len(content) != size:
-        raise StorageError("boyut uyusmuyor")
-    _write_meta(key, safe_name, content, content_type, full, owner)
+    _write_meta_file(key, safe_name, content_type, full, owner)
 
 # Uzak gövde sözleşmesi. Disk kaydı yok; sahip ve kota çağıranda kalır.
 # - Yalnız POST, PUT, PATCH. Başka metot StorageError.
@@ -384,7 +391,7 @@ def finalize_appended(root: str, key: str, filename: str, size: int, content_typ
 # - Süre NYX_HTTP_TIMEOUT_MS (varsayılan 10000, 0 kapatır).
 # - Kimlik başlığı eklenmez.
 # - store_http_file aynı üç metotla dosyayı akar. Parçalı yükleme yeniden denenmez.
-# - Yerel checksum tavanı byte_cap. Artımlı hash (docs/NOX_ISTEK.md) gelmeden kalkmaz.
+# - Yerel checksum sha256_file ile akar. Kota tavani byte_cap (64 MiB).
 def store_http(method: str, url: str, content_str: str, content_type: str) -> None:
     if nox.strings.byte_len(content_str) > byte_cap():
         raise StorageError("file too large")
@@ -467,8 +474,7 @@ def fetch(root: str, filename: str, url: str, owner: str, max_bytes: int) -> str
     if got.size > max_bytes:
         nox.fs.remove_file(full)
         raise StorageError("file too large")
-    body: str = nox.fs.read_to_string(full)
-    _write_meta(key, safe_name, body, "", full, owner)
+    _write_meta_file(key, safe_name, "", full, owner)
     return key
 
 def _prepare_new(root: str, key: str) -> str:
@@ -499,8 +505,13 @@ def metadata_json(root: str, key: str) -> str:
 # Diskteki mevcut icerigin sha256'sini yeniden hesaplayip 'store' sirasinda
 # kaydedilen checksum ile karsilastirir - bozulma (corruption) tespiti icin.
 def verify_checksum(root: str, key: str) -> bool:
-    content: str = read(root, key)
-    actual: str = nox.crypto.sha256(content)
+    full: str = path_for(root, key)
+    if not nox.fs.exists(full):
+        raise StorageError("depolama anahtari yok: " + key)
+    try:
+        actual: str = nox.crypto.sha256_file(full)
+    except CryptoError as e:
+        raise StorageError("checksum alinamadi: " + e.message)
     meta: str = metadata_json(root, key)
     v: JsonValue = nox.json.parse(meta)
     i: int = 0

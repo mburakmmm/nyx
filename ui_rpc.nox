@@ -18,7 +18,7 @@ import nyx.runtime
 import nyx.storage
 import nyx.ui_rpc_reg
 from nox.db import Row, Statement
-from nox.fs import FileMetadata
+from nox.fs import FileMetadata, FsError
 from nox.http import HttpResponse
 from nox.json import JsonError
 from nox.router import Context
@@ -30,7 +30,8 @@ from nyx.storage import StorageError
 from nyx.ui_rpc_reg import Registry
 
 _UPLOAD_MAX: int = 65536
-_UPLOAD_STREAM_MAX: int = 8388608
+def _stream_max() -> int:
+    return nyx.storage.byte_cap()
 _UPLOAD_CHUNK_MAX: int = 262144
 _UPLOAD_TTL_MS: int = 3600000
 _UPLOAD_QUOTA: int = 20
@@ -819,9 +820,10 @@ def _repair_upload_file(path: str, expected: int) -> int:
         return 0
     if meta.size < expected:
         return -1
-    raw: str = nox.fs.read_to_string(path)
-    if len(raw) > expected:
-        nox.fs.write_string(path, raw[0:expected])
+    try:
+        nox.fs.truncate(path, expected)
+    except FsError:
+        return -1
     return 1
 
 def _recover_uploads(db: Connection) -> None:
@@ -896,7 +898,7 @@ def _upload_chunk(application: Application, v: JsonValue, gen: int) -> HttpRespo
             application.db.execute("COMMIT")
             return _json(409, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "offset uyusmaz"))
         size: int = cur + len(raw)
-        if size > _fit_quota(application, _UPLOAD_STREAM_MAX):
+        if size > _fit_quota(application, _stream_max()):
             application.db.execute("COMMIT")
             return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
         path: str = rows[0].get_str(2)
@@ -1089,7 +1091,7 @@ def _store_owned(application: Application, owner: str, name: str, raw: str, gen:
     secret: str = application.config.secret_key
     if len(name) == 0 or len(name) > 120 or len(raw) == 0:
         return _json(400, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya gecersiz"))
-    limit: int = _fit_quota(application, _UPLOAD_STREAM_MAX)
+    limit: int = _fit_quota(application, _stream_max())
     if limit <= 0 or len(raw) > limit:
         return _json(413, _envelope_files(secret, owner, gen, "", _files_json(application.db, owner), "dosya buyuk"))
     try:
@@ -1109,7 +1111,7 @@ def _upload_stream(application: Application, ctx: Context) -> HttpResponse:
     owner: str = _owner()
     if len(owner) == 0:
         return _json(401, _envelope_files(secret, "", 0, "", "", "oturum yok"))
-    if len(ctx.request.body) > _UPLOAD_STREAM_MAX:
+    if nox.strings.byte_len(ctx.request.body) > _stream_max():
         return _json(413, _envelope_files(secret, owner, 0, "", _files_json(application.db, owner), "dosya buyuk"))
     name_raw: str = _header_val(ctx, "X-Nyx-File-Name")
     name: str = nox.strings.replace(name_raw, "%20", " ")

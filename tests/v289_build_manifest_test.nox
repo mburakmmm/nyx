@@ -1,0 +1,48 @@
+# Nox 2.8 manifest + build.nox: yol bagimliligi, yayin alanlari, plan grafigi.
+import nox.fs
+import nox.json
+import nox.process
+import nox.strings
+import nox.test
+from nox.process import Output, ProcessError
+
+import nyx_build_info
+
+manifest: str = nox.fs.read_to_string("nox.json")
+root: JsonValue = nox.json.parse(manifest)
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(root, "version")), "0.32.0", "surum")
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(root, "repository")), "github.com/mburakmmm/nyx", "depo")
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(root, "license")), "MIT", "lisans")
+pub: JsonValue = nox.json.get_or_null(root, "publish")
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(pub, "ref")), "v{version}", "yayin ref")
+reqs: JsonValue = nox.json.get_or_null(root, "requires")
+nox.test.assert_eq_int(nox.json.array_len(reqs), 2, "iki bagimlilik")
+self_req: JsonValue = nox.json.array_get(reqs, 0)
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(self_req, "alias")), "nyx", "oz alias")
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(self_req, "path")), ".", "oz yol")
+rune: JsonValue = nox.json.array_get(reqs, 1)
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(rune, "alias")), "rune", "rune alias")
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(rune, "ref")), "v2.0.1", "rune ref")
+
+version_file: str = nox.strings.trim(nox.fs.read_to_string("VERSION"))
+nox.test.assert_eq_str(nyx_build_info.version(), version_file, "yedek surum VERSION ile ayni")
+nox.test.assert_eq_str(nyx_build_info.version(), "0.32.0", "yedek surum")
+
+blog: JsonValue = nox.json.parse(nox.fs.read_to_string("examples/blog/nox.json"))
+blog_req: JsonValue = nox.json.array_get(nox.json.get_or_null(blog, "requires"), 0)
+nox.test.assert_eq_str(nox.json.as_string(nox.json.get_or_null(blog_req, "path")), "../..", "blog yolu")
+
+plan_ok: int = 0
+plan_text: str = ""
+try:
+    out: Output = nox.process.Command("noxc").arg("build").arg("--plan").run()
+    plan_ok = 1
+    if out.status != 0:
+        plan_ok = 0
+    plan_text = out.stdout + "\n" + out.stderr
+except ProcessError:
+    plan_ok = 0
+nox.test.assert_eq_int(plan_ok, 1, "noxc build --plan")
+nox.test.assert_true(nox.strings.contains(plan_text, "cli.nox"), "plan kok")
+nox.test.assert_true(nox.strings.contains(plan_text, "0.32.0"), "plan surum")
+print("v289_build_manifest_test ok")

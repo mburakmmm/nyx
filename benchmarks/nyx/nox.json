@@ -4,8 +4,7 @@
   "requires": [
     {
       "alias": "nyx",
-      "repo": "/Users/melihburakmemis/Documents/nyx",
-      "ref": "master"
+      "path": "../.."
     }
   ]
 }

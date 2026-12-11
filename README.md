@@ -5,7 +5,7 @@
 **Rails-scoped, batteries-included web framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Scope matches Rails’ problem domains (app lifecycle, models, security, jobs…). Ergonomics are still catching up — prefer the typed APIs below.
 
-**Version:** 0.31.0 · **License:** MIT · **Requires Nox ≥ 2.2.113** (CI **2.2.113**)  
+**Version:** 0.32.0 · **License:** MIT · **Requires Nox ≥ 2.9.0** (CI **2.9.0**)  
 Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].alias` may differ).
 
 ---
@@ -24,7 +24,7 @@ Internal imports use package name `nyx` (Nox ≥ 1.12.1: consumer `requires[].al
     {
       "alias": "nyx",
       "repo": "github.com/mburakmmm/nyx",
-      "ref": "v0.31.0"
+      "ref": "v0.32.0"
     }
   ]
 }
@@ -36,8 +36,10 @@ noxc fetch && noxc run main.nox
 
 ### Local path (development)
 
+Nox ≥ 2.8.2 loads a path dependency from the working tree. No fetch, no cache, no lock entry.
+
 ```json
-{ "alias": "nyx", "repo": "/absolute/path/to/nyx", "ref": "master" }
+{ "alias": "nyx", "path": "../nyx" }
 ```
 
 ---
@@ -176,6 +178,12 @@ Argument parsing is Rune `Command` / `CliApp`. File generation is Nox. On Window
 ---
 
 ## Changelog
+
+### 0.32.0 — Nox 2.9.0
+- Requires **Nox ≥ 2.9.0**. HTTP/3 stays off.
+- Storage checksums use `sha256_file` (the file is not loaded to hash it). Chunk repair uses `fs.truncate`. Local cap is 64 MiB.
+- `nyx ui build` and `nyx ui dev serve` use `process.launch`. Build output may contain NUL. The dev server log is written while the process runs, and the child is stopped when the watcher stops.
+- The package manifest carries `version`, `repository`, `description`, `license`, `tags` and `publish.ref` (`v{version}`). In-repo checkouts depend on Nyx with `"path"` (the working tree, not a locked commit). `noxc build` installs the CLI to `nox-out/bin/nyx` and bakes that version into `nyx_build_info`.
 
 ### 0.31.0 — Nox 2.2.113 (beta)
 - Production gate (Phases 1–7): `nyx.accounts` across SQLite/Postgres/MySQL (`register`, `authenticate`, `reset`, `change_password`, `unlock`, `logout_current`, `logout_all`), `nyx.orm` (`count`, `page`, `soft_delete`), SQL-lexer migration data-loss guard (`refuse_data_loss`), crash-safe job retries (`reclaim_stale` + `retry_dead`/`retry_all_dead`), storage owner+quota+8 MiB cap, public SEO (`nyx.ui_ssr` `document`/`article`/`robots_txt`/`sitemap_xml`), production JSON logging + `X-Request-Id`.

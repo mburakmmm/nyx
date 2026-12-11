@@ -5,8 +5,7 @@ cd docs/repro-p1c-c2/repro-pkg
 git init && git add -A && git commit -m "repro"
 
 cd ../consumer
-# fix path if needed in nox.json
-noxc fetch
+# requires[].path is ../repro-pkg (Nox >= 2.8.2); the working tree is loaded directly
 
 noxc run c2_import_inline.nox    # expect exit 139
 noxc run c2_import_local.nox     # expect OK

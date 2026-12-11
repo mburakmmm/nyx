@@ -174,7 +174,7 @@ Bunlar eksik API değildir.
 - **`nox.orm` Nyx modeli değildir.** Satır döndüren mikro-CRUD. Doğrulama ve `Attributes` Nyx modelinde kalır.
 - **İş kuyruğu SQLite dosyasıdır.** Uygulama Postgres veya MySQL olsa da worker `NYX_JOBS_DB_PATH` kullanır.
 - **Boş `trusted_proxies` + `NYX_TRUST_X_FORWARDED_FOR=1`.** Operatör kenarın `X-Forwarded-For` değerini doğruladığını kabul eder. Liste doluysa değer yalnızca o IP’lerden okunur.
-- **`fetch` sağlama toplamı dosyayı belleğe alır.** `download_to_file` diske yazar; mevcut `nox.crypto` yüzeyi akışlı sha256 vermez. Büyük indirmede ikinci okuma Nyx’tedir.
+- **`fetch` sağlama toplamı dosyayı belleğe almaz.** Nox 2.8.2 `sha256_file` özeti 64 KiB parçalarla alır. `read` hâlâ isteyene tüm gövdeyi döndürür.
 - **Jeneratör, mixin ve `*args` Nyx çağrısı değildir.** Dil onları çalıştırır (bölüm 1). Framework yüzeyi bunlara taşınmadı.
 
 ## 4. MySQL

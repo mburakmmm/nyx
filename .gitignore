@@ -6,6 +6,8 @@ tests/.auth_compile/
 /zig-out/
 /tmp/
 .nox/
+.nox-build/
+nox-out/
 
 examples/ui/db/*.sqlite
 examples/ui/db/files/

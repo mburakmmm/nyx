@@ -1,6 +1,14 @@
 {
   "name": "nyx",
+  "version": "0.32.0",
   "source": "nox",
+  "description": "Rails-scoped web framework for Nox",
+  "repository": "github.com/mburakmmm/nyx",
+  "license": "MIT",
+  "tags": ["web", "framework", "http"],
+  "publish": {
+    "ref": "v{version}"
+  },
   "entry": "examples/blog/main.nox",
   "bin": {
     "name": "nyx",
@@ -9,8 +17,7 @@
   "requires": [
     {
       "alias": "nyx",
-      "repo": "/Users/melihburakmemis/Documents/nyx",
-      "ref": "master"
+      "path": "."
     },
     {
       "alias": "rune",

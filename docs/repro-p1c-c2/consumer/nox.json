@@ -4,8 +4,7 @@
   "requires": [
     {
       "alias": "repro",
-      "repo": "/Users/melihburakmemis/Documents/nyx/docs/repro-p1c-c2/repro-pkg",
-      "ref": "master"
+      "path": "../repro-pkg"
     }
   ]
 }

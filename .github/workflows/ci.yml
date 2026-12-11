@@ -18,7 +18,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.2.113-linux-x64-qbe
+          key: nox-v2.9.0-linux-x64-qbe
 
       - name: Install Nox
         run: |
@@ -26,54 +26,6 @@ jobs:
             bash ci/install_nox.sh
           fi
           echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
-
-      - name: Point package at checkout
-        run: |
-          python3 - <<'PY'
-          import json, os
-          ws = os.environ["GITHUB_WORKSPACE"]
-          sha = os.environ["GITHUB_SHA"]
-          data = {
-            "name": "nyx",
-            "source": "nox",
-            "entry": "examples/blog/main.nox",
-            "bin": {"name": "nyx", "path": "cli.nox"},
-            "requires": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-              },
-            ],
-          }
-          with open("nox.json", "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-          lock = {
-            "packages": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-                "resolved": sha,
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-                "resolved": "a4c5434563a7415cc45df687af4ac51f51085912",
-              },
-            ]
-          }
-          with open("nox.lock", "w", encoding="utf-8") as f:
-            json.dump(lock, f, indent=2)
-            f.write("\n")
-          PY
 
       - name: Fetch & test
         run: |
@@ -113,56 +65,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.2.113-linux-x64-qbe
+          key: nox-v2.9.0-linux-x64-qbe
       - name: Install Nox
         run: |
           if ! "$HOME/.nox-lang/bin/noxc" --version >/dev/null 2>&1; then
             bash ci/install_nox.sh
           fi
           echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
-      - name: Point package at checkout
-        run: |
-          python3 - <<'PY'
-          import json, os
-          ws = os.environ["GITHUB_WORKSPACE"]
-          sha = os.environ["GITHUB_SHA"]
-          data = {
-            "name": "nyx",
-            "source": "nox",
-            "entry": "examples/blog/main.nox",
-            "bin": {"name": "nyx", "path": "cli.nox"},
-            "requires": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-              },
-            ],
-          }
-          open("nox.json","w").write(json.dumps(data, indent=2)+"\n")
-          lock = {
-            "packages": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-                "resolved": sha,
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-                "resolved": "a4c5434563a7415cc45df687af4ac51f51085912",
-              },
-            ]
-          }
-          open("nox.lock","w").write(json.dumps(lock, indent=2)+"\n")
-          PY
       - name: PG session + auth smoke + e2e
         env:
           DATABASE_URL: postgres://nyx:nyx@127.0.0.1:5432/nyx
@@ -211,56 +120,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.2.113-linux-x64-qbe
+          key: nox-v2.9.0-linux-x64-qbe
       - name: Install Nox
         run: |
           if ! "$HOME/.nox-lang/bin/noxc" --version >/dev/null 2>&1; then
             bash ci/install_nox.sh
           fi
           echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
-      - name: Point package at checkout
-        run: |
-          python3 - <<'PY'
-          import json, os
-          ws = os.environ["GITHUB_WORKSPACE"]
-          sha = os.environ["GITHUB_SHA"]
-          data = {
-            "name": "nyx",
-            "source": "nox",
-            "entry": "examples/blog/main.nox",
-            "bin": {"name": "nyx", "path": "cli.nox"},
-            "requires": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-              },
-            ],
-          }
-          open("nox.json","w").write(json.dumps(data, indent=2)+"\n")
-          lock = {
-            "packages": [
-              {
-                "alias": "nyx",
-                "repo": ws,
-                "ref": "master",
-                "resolved": sha,
-              },
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-                "resolved": "a4c5434563a7415cc45df687af4ac51f51085912",
-              },
-            ]
-          }
-          open("nox.lock","w").write(json.dumps(lock, indent=2)+"\n")
-          PY
       - name: MySQL migrate and pool
         env:
           DATABASE_URL: mysql://root:nyx@127.0.0.1:3306/nyx
@@ -285,7 +151,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.2.113-macos-arm64
+          key: nox-v2.9.0-macos-arm64
 
       - name: Install Nox
         run: |
@@ -293,41 +159,6 @@ jobs:
             bash ci/install_nox.sh
           fi
           echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
-
-      - name: Point package at checkout
-        run: |
-          python3 - <<'PY'
-          import json, os
-          ws = os.environ["GITHUB_WORKSPACE"]
-          sha = os.environ["GITHUB_SHA"]
-          data = {
-            "name": "nyx",
-            "source": "nox",
-            "entry": "examples/blog/main.nox",
-            "bin": {"name": "nyx", "path": "cli.nox"},
-            "requires": [
-              {"alias": "nyx", "repo": ws, "ref": "master"},
-              {"alias": "rune", "repo": "github.com/mburakmmm/rune", "ref": "v2.0.1"},
-            ],
-          }
-          with open("nox.json", "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-          lock = {
-            "packages": [
-              {"alias": "nyx", "repo": ws, "ref": "master", "resolved": sha},
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-                "resolved": "a4c5434563a7415cc45df687af4ac51f51085912",
-              },
-            ]
-          }
-          with open("nox.lock", "w", encoding="utf-8") as f:
-            json.dump(lock, f, indent=2)
-            f.write("\n")
-          PY
 
       - name: Fetch & test
         run: |
@@ -362,37 +193,10 @@ jobs:
       - name: Install Nox
         shell: pwsh
         env:
-          NOX_VERSION: v2.2.113
+          NOX_VERSION: v2.9.0
         run: |
-          irm https://raw.githubusercontent.com/mburakmmm/nox-lang/v2.2.113/install.ps1 | iex
+          irm https://raw.githubusercontent.com/mburakmmm/nox-lang/v2.9.0/install.ps1 | iex
           "$env:USERPROFILE\.nox-lang\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-
-      - name: Point package at checkout
-        shell: pwsh
-        run: |
-          python -c @"
-          import json, os
-          ws = os.environ['GITHUB_WORKSPACE']
-          sha = os.environ['GITHUB_SHA']
-          data = {
-            'name': 'nyx',
-            'source': 'nox',
-            'entry': 'examples/blog/main.nox',
-            'bin': {'name': 'nyx', 'path': 'cli.nox'},
-            'requires': [
-              {'alias': 'nyx', 'repo': ws, 'ref': 'master'},
-              {'alias': 'rune', 'repo': 'github.com/mburakmmm/rune', 'ref': 'v2.0.1'},
-            ],
-          }
-          open('nox.json','w',encoding='utf-8').write(json.dumps(data, indent=2)+'\n')
-          lock = {
-            'packages': [
-              {'alias': 'nyx', 'repo': ws, 'ref': 'master', 'resolved': sha},
-              {'alias': 'rune', 'repo': 'github.com/mburakmmm/rune', 'ref': 'v2.0.1', 'resolved': 'a4c5434563a7415cc45df687af4ac51f51085912'},
-            ],
-          }
-          open('nox.lock','w',encoding='utf-8').write(json.dumps(lock, indent=2)+'\n')
-          "@
 
       - name: Portable tests
         shell: pwsh
@@ -423,7 +227,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nox-lang
-          key: nox-v2.2.113-linux-x64-qbe
+          key: nox-v2.9.0-linux-x64-qbe
 
       - name: Install Nox
         run: |
@@ -432,41 +236,6 @@ jobs:
           fi
           echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
           zig version
-
-      - name: Point package at checkout
-        run: |
-          python3 - <<'PY'
-          import json, os
-          ws = os.environ["GITHUB_WORKSPACE"]
-          sha = os.environ["GITHUB_SHA"]
-          data = {
-            "name": "nyx",
-            "source": "nox",
-            "entry": "examples/blog/main.nox",
-            "bin": {"name": "nyx", "path": "cli.nox"},
-            "requires": [
-              {"alias": "nyx", "repo": ws, "ref": "master"},
-              {"alias": "rune", "repo": "github.com/mburakmmm/rune", "ref": "v2.0.1"},
-            ],
-          }
-          with open("nox.json", "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-            f.write("\n")
-          lock = {
-            "packages": [
-              {"alias": "nyx", "repo": ws, "ref": "master", "resolved": sha},
-              {
-                "alias": "rune",
-                "repo": "github.com/mburakmmm/rune",
-                "ref": "v2.0.1",
-                "resolved": "a4c5434563a7415cc45df687af4ac51f51085912",
-              },
-            ]
-          }
-          with open("nox.lock", "w", encoding="utf-8") as f:
-            json.dump(lock, f, indent=2)
-            f.write("\n")
-          PY
 
       - name: Fetch, test, and compile hello
         run: |

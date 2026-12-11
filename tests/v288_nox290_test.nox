@@ -1,0 +1,62 @@
+# Nox 2.9.0: artimli SHA-256, sha256_file, fs.truncate, NUL'lu canli surec.
+import nox.crypto
+import nox.fs
+import nox.json
+import nox.process
+import nox.strings
+import nox.test
+import nox.uuid
+from nox.crypto import Sha256
+from nox.fs import FsError
+from nox.process import Process
+import nyx.storage
+import nyx.testing
+
+empty_hex: str = nox.crypto.sha256("")
+hasher: Sha256 = Sha256()
+nox.test.assert_eq_str(hasher.hex(), empty_hex, "bos hasher")
+hasher.update("a")
+hasher.update("b")
+hasher.update("c")
+nox.test.assert_eq_str(hasher.hex(), nox.crypto.sha256("abc"), "artimli ozet")
+nox.test.assert_eq_str(hasher.hex(), nox.crypto.sha256("abc"), "hex tuketmez")
+
+root: str = nyx.testing.scratch("nyx_v288_" + nox.uuid.uuid4())
+nox.fs.create_dir_all(root)
+body: str = "şğü"
+path: str = root + "/body.txt"
+nox.fs.write_string(path, body)
+nox.test.assert_eq_str(nox.crypto.sha256_file(path), nox.crypto.sha256(body), "dosya ozeti")
+
+nox.fs.write_string(path, "abcdef")
+nox.fs.truncate(path, 3)
+nox.test.assert_eq_int(nox.fs.metadata(path).size, 3, "truncate boyutu")
+nox.test.assert_eq_str(nox.fs.read_to_string(path), "abc", "truncate oneki")
+grew: int = 0
+try:
+    nox.fs.truncate(path, 9)
+except FsError:
+    grew = 1
+nox.test.assert_eq_int(grew, 1, "truncate buyutmez")
+
+key: str = nyx.storage.store(root, "not.txt", body, "ada", 64)
+nox.test.assert_true(nyx.storage.verify_checksum(root, key), "dosyadan checksum")
+meta: str = nyx.storage.metadata_json(root, key)
+nox.test.assert_true(nox.strings.contains(meta, "\"size\":" + str(nox.strings.byte_len(body))), "meta bayt boyutu")
+
+pair: list[str] = nyx.storage.open_for_append(root, "parca.txt", "ada", 64)
+nox.fs.write_string(pair[1], "abcdef")
+nox.fs.truncate(pair[1], 4)
+nyx.storage.finalize_appended(root, pair[0], "parca.txt", 4, "text/plain", "ada", 64)
+got: str = nox.json.as_string(nox.json.get_or_null(nox.json.parse(nox.fs.read_to_string(pair[1] + ".meta.json")), "checksum"))
+nox.test.assert_eq_str(got, nox.crypto.sha256("abcd"), "finalize dosyadan ozet")
+
+def _nul_child() -> None:
+    proc: Process = nox.process.Command("python3").arg("-c").arg("import sys; sys.stdout.buffer.write(b'a\\x00b')").launch()
+    chunk: str = proc.read_stdout(8)
+    nox.test.assert_eq_int(nox.strings.byte_len(chunk), 3, "stdout NUL tasir")
+    nox.test.assert_eq_int(nox.strings.byte_at(chunk, 1), 0, "orta bayt NUL")
+    nox.test.assert_eq_int(proc.wait(), 0, "nul surec")
+
+_nul_child()
+print("v288_nox290_test ok")

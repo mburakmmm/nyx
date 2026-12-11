@@ -1,0 +1,23 @@
+# Nyx CLI'nin derleme tanımı. `noxc build` bu betiği kısıtlı profilde çalıştırır
+# ve `nox-out/bin/nyx` üretir. `noxc build --plan` grafiği yürütmeden döker.
+# Sürüm `nox.json` `version` alanından gelir (`b.package_version`).
+from nox.build import Build, Artifact, Module
+
+
+def build(b: Build) -> None:
+    target: str = b.standard_target()
+    optimize: str = b.standard_optimize()
+    backend: str = b.option_str("backend", "code generator: llvm or qbe (empty: noxc default)", "")
+    info: Module = b.module("nyx_build_info")
+    info.add_str("version", b.package_version())
+    info.add_str("target", b.host_target())
+    info.add_str("abi_hash", b.abi_hash())
+    cli: Artifact = b.exe("nyx", "cli.nox")
+    cli.import_module(info)
+    if target != "":
+        cli.set_target(target)
+    if optimize == "debug":
+        cli.set_optimize("debug")
+    if backend != "":
+        cli.set_backend(backend)
+    b.install(cli)
